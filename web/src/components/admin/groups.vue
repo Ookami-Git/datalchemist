@@ -26,6 +26,8 @@ const LinkTarget = ref(null)
 const NewLink = ref({ external_id: '', external_path: '' })
 const linkError = ref('')
 const gitlabConfigured = ref(true)
+// Tant que la connexion GitLab est inactive, la page n'en montre rien.
+const gitlabEnabled = ref(false)
 
 const groupsList = computed(() =>
     Object.values(Groups.value || {})
@@ -84,6 +86,7 @@ const fetchGitlabConnector = async () => {
     try {
         const response = await axios.get(`${apiUrl}/connector/gitlab`);
         gitlabConfigured.value = Boolean(response.data?.status?.configured);
+        gitlabEnabled.value = Boolean(response.data?.status?.enabled);
     } catch (error) {
         console.error('Failed to read the gitlab connector', error);
     }
@@ -253,19 +256,19 @@ onMounted(() => {
                                             <th scope="col" class="col-1">#</th>
                                             <th scope="col" class="col-2">{{ $t('admin.groups.name') }}</th>
                                             <th scope="col" class="col-4">{{ $t('admin.groups.description') }}</th>
-                                            <th scope="col" class="col-3">{{ $t('admin.groups.links.column') }}</th>
+                                            <th v-if="gitlabEnabled" scope="col" class="col-3">{{ $t('admin.groups.links.column') }}</th>
                                             <th scope="col" class="col-2 text-end">{{ $t('admin.users.actions') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody class="table-group-divider">
                                         <tr v-if="groupsList.length === 0">
-                                            <td colspan="5" class="text-center text-secondary py-4">-</td>
+                                            <td :colspan="gitlabEnabled ? 5 : 4" class="text-center text-secondary py-4">-</td>
                                         </tr>
                                         <tr v-for="group in groupsList" :key="group.id">
                                             <th scope="row">{{ group.id }}</th>
                                             <td>{{ group.name }}</td>
                                             <td>{{ group.description || '-' }}</td>
-                                            <td>
+                                            <td v-if="gitlabEnabled">
                                                 <span v-for="link in (linksByGroup[group.id] || [])" :key="link.id"
                                                     class="badge rounded-pill text-bg-light border me-1"
                                                     :title="$t('admin.groups.links.column')">
@@ -274,7 +277,7 @@ onMounted(() => {
                                                 <span v-if="!(linksByGroup[group.id] || []).length" class="text-secondary">-</span>
                                             </td>
                                             <td class="text-end">
-                                                <button type="button" class="btn btn-outline-secondary btn-sm me-1"
+                                                <button v-if="gitlabEnabled" type="button" class="btn btn-outline-secondary btn-sm me-1"
                                                     :title="$t('admin.groups.links.manage')"
                                                     @click="openGroupLinks(group)" data-bs-toggle="modal"
                                                     data-bs-target="#GroupLinks">
