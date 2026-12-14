@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import global from './global.vue'
 import acl from './acl.vue'
 import users from './users.vue'
@@ -13,6 +13,7 @@ const parameters = inject('parameters');
 const save = inject('save');
 const skipNextRouteTransition = inject('skipNextRouteTransition', null);
 const route = useRoute();
+const router = useRouter();
 
 const goNoTransition = () => {
     if (skipNextRouteTransition) {
@@ -78,6 +79,12 @@ async function handleAdminTabClick(event, page, navigate) {
 
     if (route.params.page === page) {
         event.preventDefault();
+        // Déjà sur cet onglet : s'il affiche un sous-écran (?connector=…), le
+        // lien ramène à sa racine.
+        if (Object.keys(route.query).length > 0) {
+            goNoTransition();
+            router.push({ name: 'admin', params: { page } });
+        }
         return;
     }
 
