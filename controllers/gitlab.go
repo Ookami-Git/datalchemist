@@ -48,7 +48,7 @@ func GitlabLogin(c *gin.Context) {
 	}
 
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(oauthCookie, state+":"+verifier, oauthCookieMaxAge, base, GetHost(c), false, true)
+	c.SetCookie(oauthCookie, state+":"+verifier, oauthCookieMaxAge, base, GetHost(c), secureCookie(c), true)
 	c.Redirect(http.StatusFound, address)
 }
 
@@ -95,7 +95,7 @@ func GitlabCallback(c *gin.Context) {
 		return
 	}
 
-	c.SetCookie("token", session, viper.GetInt("session"), "/", GetHost(c), false, true)
+	c.SetCookie("token", session, viper.GetInt("session"), "/", GetHost(c), secureCookie(c), true)
 	c.Redirect(http.StatusFound, base+"#/redirect")
 }
 
@@ -104,7 +104,7 @@ func GitlabCallback(c *gin.Context) {
 func takeOauthCookie(c *gin.Context, base string) (string, string) {
 	value, err := c.Cookie(oauthCookie)
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(oauthCookie, "", -1, base, GetHost(c), false, true)
+	c.SetCookie(oauthCookie, "", -1, base, GetHost(c), secureCookie(c), true)
 	if err != nil {
 		return "", ""
 	}
@@ -146,6 +146,14 @@ func requestScheme(c *gin.Context) string {
 		return "https"
 	}
 	return "http"
+}
+
+// secureCookie dit si un cookie doit porter l'attribut Secure : dès que le
+// navigateur parle en HTTPS, y compris derrière un proxy qui termine le TLS.
+// En HTTP simple (développement, réseau interne), le poser empêcherait le
+// navigateur de renvoyer le cookie.
+func secureCookie(c *gin.Context) bool {
+	return strings.EqualFold(requestScheme(c), "https")
 }
 
 // redirectToLogin renvoie l'utilisateur à l'écran de connexion avec un motif

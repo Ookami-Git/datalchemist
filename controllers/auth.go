@@ -33,7 +33,7 @@ func Login(c *gin.Context) {
 
 	session_duration := viper.GetInt("session")
 
-	c.SetCookie("token", token, session_duration, "/", GetHost(c), false, true)
+	c.SetCookie("token", token, session_duration, "/", GetHost(c), secureCookie(c), true)
 	c.JSON(http.StatusOK, gin.H{"token": token})
 
 }
@@ -233,14 +233,14 @@ func AuthStatus(c *gin.Context) {
 
 	// Réémettez le cookie avec une nouvelle durée de validité
 	session_duration := viper.GetInt("session")
-	c.SetCookie("token", token, session_duration, "/", GetHost(c), false, true)
+	c.SetCookie("token", token, session_duration, "/", GetHost(c), secureCookie(c), true)
 
 	// If we got a user ID without any errors, the user is authenticated.
 	c.JSON(http.StatusOK, gin.H{"authenticated": true})
 }
 
 func Logout(c *gin.Context) {
-	c.SetCookie("token", "", -1, "/", GetHost(c), false, true)
+	c.SetCookie("token", "", -1, "/", GetHost(c), secureCookie(c), true)
 	c.String(http.StatusOK, "Cookie has been deleted")
 }
 
