@@ -78,17 +78,6 @@
       "bg": "Arrière plan",
       "dark": "Sombre",
       "light": "Clair",
-      "ldap": {
-        "header": "Configurer authentification LDAP",
-        "enable": "Activer",
-        "skipverify": "Ignorer la validité du certificat",
-        "server": "Serveur",
-        "port": "Port",
-        "basedn": "Base DN",
-        "login": "Champ de l'identifiant",
-        "user": "Utilisateur",
-        "password": "Mot de passe"
-      },
       "defaultview": "Accueil"
     },
     "navbar": {
@@ -414,6 +403,49 @@
         "disableModal": {
           "title": "Désactiver l'authentification GitLab",
           "intro": "Le bouton de connexion GitLab disparaît. Les comptes déjà créés et leurs appartenances restent en place, mais leurs titulaires ne pourront plus se connecter tant que le connecteur est inactif."
+        }
+      },
+      "ldap": {
+        "cardTitle": "Authentification LDAP",
+        "cardDescription": "Connexion des comptes de type LDAP avec le mot de passe de leur annuaire.",
+        "title": "Annuaire",
+        "description": "Le serveur interroge l'annuaire à chaque connexion d'un compte LDAP : il y recherche l'identifiant, puis vérifie le mot de passe saisi.",
+        "saved": "Configuration enregistrée",
+        "state": {
+          "disabled": "Inactif",
+          "enabled": "Authentification active"
+        },
+        "form": {
+          "server": "Serveur",
+          "port": "Port",
+          "ssl": "SSL (LDAPS)",
+          "skipverify": "Ignorer la validité du certificat",
+          "basedn": "Base DN",
+          "login": "Champ de l'identifiant",
+          "user": "Utilisateur",
+          "password": "Mot de passe",
+          "bindHelp": "Compte utilisé pour rechercher les utilisateurs dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme."
+        },
+        "actions": {
+          "test": "Tester la connexion",
+          "save": "Enregistrer",
+          "enable": "Activer l'authentification",
+          "disable": "Désactiver"
+        },
+        "status": {
+          "title": "État",
+          "directory": "Annuaire",
+          "bind": "Compte de recherche",
+          "anonymous": "Anonyme",
+          "usersHint": "Les comptes LDAP ne sont pas créés automatiquement : ils se déclarent un par un dans",
+          "saveFirst": "Enregistrez la configuration avant d'activer.",
+          "configureFirst": "Renseignez au moins le serveur et la base DN avant d'activer."
+        },
+        "test": {
+          "ok": "Annuaire joignable, base DN trouvée",
+          "bound": "compte de recherche accepté",
+          "anonymous": "recherche anonyme",
+          "reachable": "Annuaire joignable"
         }
       }
     }

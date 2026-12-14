@@ -67,6 +67,7 @@ tags:
   - name: Export / import
   - name: Connecteur Git
   - name: Connecteur GitLab
+  - name: Connecteur LDAP
   - name: Documentation
 
 paths:
@@ -1541,6 +1542,48 @@ paths:
       x-access: admin
       responses:
         "200": { $ref: "#/components/responses/AnyObject" }
+
+  # ---------------------------------------------------------------- Connecteur LDAP (admin)
+  /api/connector/ldap/test:
+    post:
+      tags: [Connecteur LDAP]
+      summary: Tester l'annuaire LDAP
+      description: |
+        Éprouve la configuration envoyée sans rien enregistrer : connexion, compte de recherche,
+        puis présence de la base DN. Un échec répond 200 avec `reachable: false` (annuaire
+        injoignable ou compte refusé) ou `base_dn_found: false`, et sa raison dans `error`.
+        La configuration elle-même s'enregistre par les paramètres `ldap_*` (`PUT /api/parameter/{id}`).
+      operationId: testLdapConnector
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host: { type: string, examples: ["ldap.example.com"] }
+                port: { type: [string, integer], description: "Vide : 389, ou 636 en SSL.", examples: ["389"] }
+                ssl: { type: boolean }
+                skip_verify: { type: boolean }
+                base_dn: { type: string, examples: ["dc=example,dc=com"] }
+                filter: { type: string, examples: ["uid"] }
+                user: { type: string, description: "Compte de recherche. Vide : recherche anonyme." }
+                password: { type: string }
+      responses:
+        "200":
+          description: Résultat du test
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reachable: { type: boolean }
+                  address: { type: string, examples: ["ldap://ldap.example.com:389"] }
+                  anonymous: { type: boolean }
+                  base_dn_found: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
 
 components:
   securitySchemes:

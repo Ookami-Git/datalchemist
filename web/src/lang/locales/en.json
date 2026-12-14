@@ -78,17 +78,6 @@
       "bg": "Background",
       "dark": "Dark",
       "light": "Light",
-      "ldap": {
-        "header": "Configure LDAP authentication",
-        "enable": "Enable",
-        "skipverify": "Ignore certificate verification",
-        "server": "Server",
-        "port": "Port",
-        "basedn": "Base DN",
-        "login": "Login field",
-        "user": "User",
-        "password": "Password"
-      },
       "defaultview": "Home"
     },
     "navbar": {
@@ -414,6 +403,49 @@
         "disableModal": {
           "title": "Disable GitLab authentication",
           "intro": "The GitLab sign-in button disappears. Accounts already created and their memberships stay in place, but their owners will not be able to sign in while the connector is inactive."
+        }
+      },
+      "ldap": {
+        "cardTitle": "LDAP Authentication",
+        "cardDescription": "LDAP-type accounts sign in with their directory password.",
+        "title": "Directory",
+        "description": "The server queries the directory each time an LDAP account signs in: it looks the login up, then checks the password entered.",
+        "saved": "Configuration saved",
+        "state": {
+          "disabled": "Inactive",
+          "enabled": "Authentication active"
+        },
+        "form": {
+          "server": "Server",
+          "port": "Port",
+          "ssl": "SSL (LDAPS)",
+          "skipverify": "Ignore certificate verification",
+          "basedn": "Base DN",
+          "login": "Login field",
+          "user": "User",
+          "password": "Password",
+          "bindHelp": "Account used to look users up in the directory. Leave both fields empty for an anonymous search."
+        },
+        "actions": {
+          "test": "Test the connection",
+          "save": "Save",
+          "enable": "Enable authentication",
+          "disable": "Disable"
+        },
+        "status": {
+          "title": "Status",
+          "directory": "Directory",
+          "bind": "Search account",
+          "anonymous": "Anonymous",
+          "usersHint": "LDAP accounts are not created automatically: they are declared one by one in",
+          "saveFirst": "Save the configuration before enabling.",
+          "configureFirst": "Fill in at least the server and the base DN before enabling."
+        },
+        "test": {
+          "ok": "Directory reachable, base DN found",
+          "bound": "search account accepted",
+          "anonymous": "anonymous search",
+          "reachable": "Directory reachable"
         }
       }
     }

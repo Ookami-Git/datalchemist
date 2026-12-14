@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"crypto/tls"
 	"datalchemist/database"
 	"datalchemist/models"
 	"datalchemist/utils/token"
@@ -86,44 +85,31 @@ func LoginCheck(username string, password string) (string, error) {
 func ldapAuth(username string, password string) (bool, error) {
 	parameters := database.ParametersGet()
 
-	ldapEnable, _ := strconv.ParseBool(parameters["ldap"].(string))
-	ldapHost := parameters["ldap_host"].(string)
-	ldapPort := parameters["ldap_port"].(string)
-	ldapSsl, _ := strconv.ParseBool(parameters["ldap_ssl"].(string))
-	ldapSkipVerify, _ := strconv.ParseBool(parameters["ldap_skip_verify"].(string))
-	ldapBaseDN := parameters["ldap_base_dn"].(string)
-	ldapSearchFilter := parameters["ldap_filter"].(string)
-	ldapUser := parameters["ldap_user"].(string)
-	ldapPassword := parameters["ldap_password"].(string)
-
+	enabledText, _ := parameters["ldap"].(string)
+	ldapEnable, _ := strconv.ParseBool(enabledText)
 	if !ldapEnable {
 		return false, fmt.Errorf("LDAP is not enabled")
 	}
 
-	protocol := "ldap"
-	if ldapSsl {
-		protocol = "ldaps"
-	}
-	l, err := ldap.DialURL(fmt.Sprintf("%s://%s:%s", protocol, ldapHost, ldapPort), ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: ldapSkipVerify}))
+	cfg := ldapConfigFromParameters(parameters)
+
+	l, err := ldapDial(cfg)
 	if err != nil {
 		log.Println(err)
 		return false, err
 	}
 	defer l.Close()
 
-	if ldapUser != "" && ldapPassword != "" {
-		err = l.Bind(ldapUser, ldapPassword)
-		if err != nil {
-			log.Println("Failed to bind with service account")
-			return false, err
-		}
+	if err = ldapBindService(l, cfg); err != nil {
+		log.Println("Failed to bind with service account")
+		return false, err
 	}
 
 	// Search for the given username
 	searchRequest := ldap.NewSearchRequest(
-		ldapBaseDN,
+		cfg.BaseDN,
 		ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-		fmt.Sprintf("(&(objectClass=organizationalPerson)(%s=%s))", ldapSearchFilter, ldap.EscapeFilter(username)),
+		fmt.Sprintf("(&(objectClass=organizationalPerson)(%s=%s))", cfg.Filter, ldap.EscapeFilter(username)),
 		[]string{"dn"},
 		nil,
 	)

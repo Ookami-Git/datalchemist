@@ -156,5 +156,9 @@ func SetupRoutes(r *gin.Engine) {
 		protected.POST("/api/connector/gitlab/test", handlers.ConnectorGitlabTest)
 		protected.POST("/api/connector/gitlab/enable", handlers.ConnectorGitlabEnable)
 		protected.POST("/api/connector/gitlab/disable", handlers.ConnectorGitlabDisable)
+
+		// L'annuaire LDAP se configure par les paramètres `ldap_*` : seul son
+		// test de connexion a une route.
+		protected.POST("/api/connector/ldap/test", controllers.ConnectorLdapTest)
 	}
 }

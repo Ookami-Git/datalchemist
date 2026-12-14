@@ -1,8 +1,9 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 import ConnectorGitlab from './ConnectorGitlab.vue';
+import ConnectorLdap from './ConnectorLdap.vue';
 
 const apiUrl = inject('apiUrl');
 const save = inject('save');
@@ -16,6 +17,7 @@ save.value.safe();
 const CONNECTORS = [
     { id: 'git', icon: 'bi bi-git', titleKey: 'admin.connectors.git.cardTitle', descriptionKey: 'admin.connectors.git.cardDescription' },
     { id: 'gitlab', icon: 'bi bi-gitlab', titleKey: 'admin.connectors.gitlab.cardTitle', descriptionKey: 'admin.connectors.gitlab.cardDescription' },
+    { id: 'ldap', icon: 'bi bi-diagram-3', titleKey: 'admin.connectors.ldap.cardTitle', descriptionKey: 'admin.connectors.ldap.cardDescription' },
 ];
 
 const selected = computed(() => CONNECTORS.find((connector) => connector.id === route.query.connector) || null);
@@ -60,6 +62,9 @@ const status = ref(null);
 // La liste affiche l'état de chaque connecteur : celui de GitLab est chargé
 // ici, son écran de configuration se débrouille ensuite tout seul.
 const gitlab = ref(null);
+// Le connecteur LDAP n'a pas de route dédiée : son état se lit dans les
+// paramètres `ldap_*` de l'instance.
+const ldap = ref(null);
 const form = ref(emptyForm());
 const original = ref(null);
 const credentials = ref(emptyCredentials());
@@ -192,6 +197,17 @@ async function fetchGitlab() {
     }
 }
 
+async function fetchLdap() {
+    try {
+        const response = await axios.get(`${apiUrl}/parameters/admin`);
+        ldap.value = response.data;
+    } catch (requestError) {
+        console.error('Failed to load ldap connector', requestError);
+    }
+}
+
+const ldapEnabled = computed(() => ldap.value?.ldap === true || ldap.value?.ldap === 'true');
+
 // chips donne l'état à afficher sur la carte de chaque connecteur : chacun a
 // le sien, seul le connecteur Git parle de conflits.
 const chips = computed(() => {
@@ -212,6 +228,9 @@ const chips = computed(() => {
             params: { count: conflicts.value.length },
         },
         gitlab: { classes, icon, labelKey: `admin.connectors.gitlab.state.${key}`, params: {} },
+        ldap: ldapEnabled.value
+            ? { classes: 'text-bg-success', icon: 'bi bi-check-circle-fill', labelKey: 'admin.connectors.ldap.state.enabled', params: {} }
+            : { classes: 'text-bg-secondary', icon: 'bi bi-pause-circle', labelKey: 'admin.connectors.ldap.state.disabled', params: {} },
     };
 });
 
@@ -220,6 +239,7 @@ const chips = computed(() => {
 const targets = computed(() => ({
     git: settings.value?.config?.url || '',
     gitlab: gitlab.value?.settings?.config?.url || '',
+    ldap: ldap.value?.ldap_host ? `${ldap.value.ldap_host}:${ldap.value.ldap_port}` : '',
 }));
 
 async function saveSettings() {
@@ -395,8 +415,17 @@ async function copyWebhookUrl() {
     }
 }
 
+// Les écrans GitLab et LDAP écrivent leur configuration eux-mêmes : au retour
+// sur la liste, quel que soit le chemin, leurs cartes relisent leur état.
+watch(selected, (current, previous) => {
+    if (!current && previous) {
+        fetchGitlab();
+        fetchLdap();
+    }
+});
+
 onMounted(async () => {
-    await Promise.all([fetchAll(), fetchGitlab()]);
+    await Promise.all([fetchAll(), fetchGitlab(), fetchLdap()]);
     statusTimer = window.setInterval(fetchStatus, 5000);
 });
 
@@ -479,6 +508,8 @@ onBeforeUnmount(() => {
             </div>
 
             <ConnectorGitlab v-else-if="selected.id === 'gitlab'" @back="backToList" />
+
+            <ConnectorLdap v-else-if="selected.id === 'ldap'" @back="backToList" />
 
             <div v-else class="row g-3 g-xxl-4">
                 <!-- Configuration -->
