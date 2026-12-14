@@ -31,18 +31,10 @@ func GenerateToken(user_id uint) (string, error) {
 	return token.SignedString([]byte(GetSalt()))
 }
 
+// TokenValid vérifie que la requête porte une session ou un jeton API valide.
 func TokenValid(c *gin.Context) error {
-	tokenString := ExtractToken(c)
-	_, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-		}
-		return []byte(GetSalt()), nil
-	})
-	if err != nil {
-		return err
-	}
-	return nil
+	_, _, err := Authenticate(c)
+	return err
 }
 
 func ExtractToken(c *gin.Context) string {
@@ -58,9 +50,19 @@ func ExtractToken(c *gin.Context) string {
 	return ""
 }
 
+// ExtractTokenID renvoie l'utilisateur de la requête, session ou jeton API.
+// Derrière le middleware d'authentification, il est lu dans le contexte.
 func ExtractTokenID(c *gin.Context) (uint, error) {
+	if value, ok := c.Get(ContextUserID); ok {
+		if uid, ok := value.(uint); ok {
+			return uid, nil
+		}
+	}
+	uid, _, err := Authenticate(c)
+	return uid, err
+}
 
-	tokenString := ExtractToken(c)
+func jwtUserID(tokenString string) (uint, error) {
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])

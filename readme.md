@@ -311,6 +311,17 @@ Files can be edited from GitLab or GitHub: JSON is normalized on the way in, and
 
 An AI coding assistant working in a clone of that repository has a dedicated skill describing the layout, the canonical file formats and the identifier rules: see [AI assistant skill](#-ai-assistant-skill).
 
+## 🔐 GitLab Authentication Connector
+
+The **Settings › Connectors** tab also accepts a GitLab connector, which lets users sign in with their GitLab account (OAuth 2.0 Authorization Code + PKCE, OpenID Connect identity). Group declaration stays manual: the connector never creates a local group, it only reads the links declared on the groups you created yourself.
+
+- **Sign-in.** `GET /api/auth/gitlab` redirects to GitLab, `GET /api/auth/gitlab/callback` exchanges the code and opens the usual session. The `state` and the PKCE verifier travel in a short-lived, http-only cookie, so nothing is kept server-side.
+- **Group mapping.** Each local group can be linked to any number of GitLab groups, by full path (`group/subgroup`) or by numeric id, in **Settings › Groups**. A GitLab group may feed several local groups.
+- **Membership is recomputed on every sign-in.** Linked groups are granted or revoked according to what GitLab answers; memberships on groups that carry no link are left untouched, so hand-assigned roles survive.
+- **Provisioning.** An unknown user gets an account (type `gitlab`) on first sign-in, but only if at least one linked group matches — the mapping is the allow list. An account of type `gitlab` cannot sign in with a password, and a name already taken by a local or LDAP account is never taken over.
+- **Groups source.** With the `read_api` scope, groups are read from `GET /api/v4/groups` (paginated), which gives their numeric id and honours the exact `min_access_level` filter. Without it, only the OpenID Connect claims are read: they carry paths only, and GitLab distinguishes just Developer, Maintainer and Owner. A refused API call is reported rather than silently degraded, since falling back would quietly drop the accesses granted by id.
+- **Requirements.** An OAuth application on GitLab (user, group or instance owned) with the redirect URI shown in the connector tab, the scopes `openid profile email` (plus `read_api` if enabled), and the instance secret key (`--secretkey`), which encrypts the application secret at rest.
+
 ## 🧭 YAML Navigation Menu
 
 ```yaml

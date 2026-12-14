@@ -7,6 +7,7 @@ import users from './users.vue'
 import groups from './groups.vue'
 import navbar from './navbar.vue'
 import connectors from './connectors.vue'
+import apitokens from './apitokens.vue'
 
 const parameters = inject('parameters');
 const save = inject('save');
@@ -25,7 +26,8 @@ const tabs = {
     users,
     groups,
     navbar,
-    connectors
+    connectors,
+    apitokens
 }
 
 const navigationItems = [
@@ -35,6 +37,7 @@ const navigationItems = [
     { page: 'groups', icon: 'bi bi-collection-fill', labelKey: 'admin.groups.header' },
     { page: 'acl', icon: 'bi bi-shield-lock-fill', labelKey: 'admin.acl.header' },
     { page: 'connectors', icon: 'bi bi-plug-fill', labelKey: 'admin.connectors.header' },
+    { page: 'apitokens', icon: 'bi bi-key-fill', labelKey: 'apitokens.header' },
 ];
 
 const activeTab = computed(() => tabs[route.params.page] || global);

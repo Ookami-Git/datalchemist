@@ -27,7 +27,9 @@
   },
   "auth": {
     "message": "Veuillez saisir votre identifiant et mot de passe",
-    "button": "Connexion"
+    "button": "Connexion",
+    "or": "ou",
+    "gitlab": "Se connecter avec GitLab"
   },
   "setup": {
     "title": "Créer l'administrateur",
@@ -59,7 +61,10 @@
     "theme": "Thème",
     "defaultPreview": "Thème système",
     "savesuccess": "Profil sauvegardé avec succès",
-    "save": "Sauvegarder les modifications"
+    "save": "Sauvegarder les modifications",
+    "admin": "Administrateur",
+    "saveerror": "Échec de l'enregistrement",
+    "defaultLanguage": "Par défaut"
   },
   "admin": {
     "header": "Paramètres",
@@ -193,7 +198,9 @@
       "deleteuser": "Supprimer l'utilisateur",
       "preview": "Prévisualisation de l'utilisateur",
       "password": "Mot de passe",
-      "askdelete": "Êtes-vous sûr de vouloir supprimer l'utilisateur"
+      "askdelete": "Êtes-vous sûr de vouloir supprimer l'utilisateur",
+      "gitlab": "GitLab",
+      "externalhint": "Ce compte est servi par le connecteur GitLab : son type et ses groupes liés sont gérés par le connecteur."
     },
     "groups": {
       "header": "Groupes",
@@ -206,7 +213,23 @@
       "editgroup": "Modifier le groupe",
       "deletegroup": "Supprimer le groupe",
       "nameexists": "Ce nom de groupe existe déjà",
-      "askdelete": "Êtes-vous sûr de vouloir supprimer le groupe"
+      "askdelete": "Êtes-vous sûr de vouloir supprimer le groupe",
+      "links": {
+        "column": "Groupes GitLab",
+        "manage": "Lier des groupes GitLab",
+        "title": "Groupes GitLab liés",
+        "intro": "Un groupe GitLab lié donne accès à ce groupe local : à chaque connexion, l'appartenance est accordée ou retirée selon ce que GitLab répond. Les appartenances des groupes non liés, elles, restent gérées à la main. Aucun groupe n'est créé automatiquement.",
+        "notConfigured": "Le connecteur GitLab n'est pas encore configuré : ces liens ne seront exploités qu'une fois l'authentification GitLab en place.",
+        "none": "Aucun groupe GitLab lié.",
+        "id": "ID",
+        "remove": "Retirer le lien",
+        "path": "Chemin du groupe GitLab",
+        "pathPlaceholder": "groupe/sous-groupe",
+        "pathHelp": "Chemin complet, tel qu'il apparaît dans l'URL du groupe. Il change si le groupe est renommé ou déplacé.",
+        "gitlabId": "Identifiant",
+        "gitlabIdPlaceholder": "45",
+        "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API."
+      }
     },
     "acl": {
       "header": "Contrôle d'accès",
@@ -327,6 +350,71 @@
       "list": {
         "open": "Ouvrir",
         "notConfigured": "Non configuré"
+      },
+      "gitlab": {
+        "cardTitle": "Authentification GitLab",
+        "cardDescription": "Connexion des utilisateurs par leur compte GitLab, avec appartenance aux groupes locaux déduite de leurs groupes GitLab liés.",
+        "title": "Connecteur GitLab (OAuth2 / OpenID Connect)",
+        "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Un compte est créé à la première connexion, à condition qu'au moins un groupe lié corresponde ; aucun groupe local n'est jamais créé.",
+        "saved": "Configuration enregistrée",
+        "copied": "Adresse copiée",
+        "state": {
+          "disabled": "Inactif",
+          "enabled": "Authentification active",
+          "error": "Erreur"
+        },
+        "form": {
+          "url": "Adresse de l'instance GitLab",
+          "urlPlaceholder": "https://gitlab.com",
+          "clientId": "Identifiant d'application (Application ID)",
+          "clientIdHelp": "Créez une application OAuth côté GitLab (utilisateur, groupe ou instance), puis reportez ici son Application ID.",
+          "clientSecret": "Secret d'application (Secret)",
+          "callback": "Adresse de retour à déclarer côté GitLab",
+          "callbackHelp": "Reportez cette adresse dans le champ « Redirect URI » de l'application GitLab, à l'identique.",
+          "redirectUrl": "Forcer l'adresse de retour",
+          "redirectUrlPlaceholder": "Déduite de la requête",
+          "redirectUrlHelp": "À renseigner seulement si un proxy réécrit l'hôte ou le protocole vus par le serveur.",
+          "useApi": "Lire les groupes par l'API (scope read_api)",
+          "useApiHelp": "Sans cette option, seules les claims OpenID Connect sont lues : elles ne portent que des chemins de groupes, pas leur identifiant, et le filtre par niveau d'accès y est plus grossier.",
+          "minAccessLevel": "Niveau d'accès minimal dans le groupe",
+          "minAccessLevelClaims": "Sans lecture par l'API, GitLab ne distingue que Developer, Maintainer et Owner : un seuil plus bas accepte toute appartenance.",
+          "scopes": "Scopes à accorder à l'application GitLab : {scopes}",
+          "unchanged": "Inchangé (laisser vide pour conserver)",
+          "clear": "Effacer",
+          "notSet": "Non renseigné",
+          "set": "Renseigné"
+        },
+        "levels": {
+          "0": "Toute appartenance",
+          "10": "Guest (10) et plus",
+          "20": "Reporter (20) et plus",
+          "30": "Developer (30) et plus",
+          "40": "Maintainer (40) et plus",
+          "50": "Owner (50)"
+        },
+        "actions": {
+          "test": "Tester l'instance",
+          "save": "Enregistrer",
+          "enable": "Activer l'authentification",
+          "disable": "Désactiver",
+          "cancel": "Annuler"
+        },
+        "test": {
+          "ok": "Instance GitLab joignable"
+        },
+        "status": {
+          "title": "État",
+          "mappedGroups": "Groupes locaux liés",
+          "lastLogin": "Dernière connexion",
+          "lastError": "Dernière erreur",
+          "never": "Jamais",
+          "mappingHint": "Les liens vers les groupes GitLab se déclarent groupe par groupe dans",
+          "saveFirst": "Enregistrez la configuration avant d'activer."
+        },
+        "disableModal": {
+          "title": "Désactiver l'authentification GitLab",
+          "intro": "Le bouton de connexion GitLab disparaît. Les comptes déjà créés et leurs appartenances restent en place, mais leurs titulaires ne pourront plus se connecter tant que le connecteur est inactif."
+        }
       }
     }
   },
@@ -771,6 +859,67 @@
       "weak_password": "Le nouveau mot de passe ne respecte pas les règles",
       "not_local": "Ce compte est géré par l'annuaire : son mot de passe ne peut pas être changé ici",
       "unknown": "Impossible de changer le mot de passe"
+    },
+    "gitlab": {
+      "title": "Mot de passe géré par GitLab",
+      "text": "Ce compte se connecte via GitLab. Changez votre mot de passe depuis votre compte GitLab."
     }
+  },
+  "apitokens": {
+    "header": "Tokens API",
+    "hint": "Un token agit avec vos droits sur l'API (en-tête Authorization: Bearer). Il ne peut ni gérer les tokens ni changer votre mot de passe.",
+    "adminHint": "Tokens de tous les utilisateurs. Révoquer un token coupe immédiatement son accès.",
+    "adminSubtitle": "Consultez et révoquez les tokens API des utilisateurs",
+    "name": "Nom",
+    "owner": "Utilisateur",
+    "scope": "Portée",
+    "expiration": "Expiration",
+    "lastUsed": "Dernière utilisation",
+    "neverUsed": "Jamais",
+    "expired": "Expiré",
+    "empty": "Aucun token",
+    "scopes": {
+      "read": "Lecture",
+      "write": "Lecture et écriture",
+      "readHint": "Requêtes GET uniquement.",
+      "writeHint": "Toutes les actions permises à votre compte."
+    },
+    "expirations": {
+      "7": "7 jours",
+      "30": "30 jours",
+      "90": "90 jours",
+      "365": "1 an",
+      "custom": "Date personnalisée",
+      "never": "Jamais"
+    },
+    "create": {
+      "button": "Créer un token",
+      "title": "Nouveau token API",
+      "namePlaceholder": "ex. Script de supervision",
+      "submit": "Générer le token",
+      "neverHint": "Un token sans expiration reste valable jusqu'à sa révocation.",
+      "copyNow": "Copiez ce token maintenant : il ne sera plus jamais affiché.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "usage": "À transmettre dans l'en-tête de chaque requête :",
+      "done": "J'ai copié le token"
+    },
+    "revoke": {
+      "button": "Révoquer",
+      "title": "Révoquer le token",
+      "text": "Les applications qui utilisent ce token perdront immédiatement l'accès."
+    },
+    "error": {
+      "invalid_name": "Le nom est obligatoire (100 caractères maximum).",
+      "invalid_scope": "Portée invalide.",
+      "invalid_expiration": "La date d'expiration doit être dans le futur.",
+      "unknown": "Erreur lors de la création du token"
+    }
+  },
+  "apidocs": {
+    "title": "Documentation de l'API",
+    "subtitle": "Testez les routes avec votre session, ou collez un jeton API via « Authorize ». Le fichier openapi.yaml est lisible par les outils et les IA.",
+    "link": "Documentation de l'API",
+    "error": "Impossible de charger la documentation"
   }
 }

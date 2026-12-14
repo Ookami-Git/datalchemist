@@ -68,6 +68,10 @@ func LoginCheck(username string, password string) (string, error) {
 		if (!access) || (err != nil) {
 			return "", err
 		}
+	} else {
+		// Un compte servi par un connecteur externe (GitLab) n'a pas de mot de
+		// passe à vérifier : il ne se connecte que par son fournisseur.
+		return "", fmt.Errorf("user %s does not authenticate with a password", username)
 	}
 
 	token, err := token.GenerateToken(uint(User.ID))

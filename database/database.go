@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -24,7 +25,7 @@ func Init() error {
 	if err != nil {
 		panic("failed to connect database")
 	}
-	db.AutoMigrate(&models.Parameters{}, &models.Users{}, &models.Groups{}, &models.Sources{}, &models.Views{}, &models.Items{}, &models.Roles{}, &models.Acl{}, &models.Source_require{}, &models.Item_sources{}, &models.View_items{}, &models.Secrets{}, &models.Connectors{}, &models.Sync_states{})
+	db.AutoMigrate(&models.Parameters{}, &models.Users{}, &models.Groups{}, &models.Sources{}, &models.Views{}, &models.Items{}, &models.Roles{}, &models.Acl{}, &models.Source_require{}, &models.Item_sources{}, &models.View_items{}, &models.Secrets{}, &models.Connectors{}, &models.Sync_states{}, &models.Group_links{}, &models.Api_tokens{})
 	// Ajouter les données si elles n'existent pas déjà
 	parameters := []*models.Parameters{
 		{Name: "name", Value: "datalchemist"},
@@ -647,6 +648,8 @@ func UserDelete(id int) (int, error) {
 
 	//Clear roles
 	db.Where("user = ?", id).Delete(&models.Roles{})
+	//Revoke API tokens
+	db.Where("user = ?", id).Delete(&models.Api_tokens{})
 	//Delete user
 	res := db.Where("id = ?", id).Delete(&models.Users{})
 	idRes := int(res.RowsAffected)
@@ -766,6 +769,8 @@ func GroupDelete(id int) (int, error) {
 	db.Where("gid = ?", id).Delete(&models.Roles{})
 	//Clear Acl
 	db.Where("gid = ?", id).Delete(&models.Acl{})
+	//Clear links vers les groupes externes
+	db.Where("gid = ?", id).Delete(&models.Group_links{})
 	//Delete user
 	res := db.Where("id = ?", id).Delete(&models.Groups{})
 	idRes := int(res.RowsAffected)
@@ -1179,4 +1184,145 @@ func SyncStatesClear(connector string) error {
 		return err
 	}
 	return db.Where("connector = ?", connector).Delete(&models.Sync_states{}).Error
+}
+
+// ---- Liens vers les groupes d'un fournisseur externe
+
+// ErrUnknownGroup est rendue quand on tente de lier un groupe local qui
+// n'existe pas : la déclaration des groupes reste manuelle, aucun groupe n'est
+// créé par un connecteur.
+var ErrUnknownGroup = errors.New("groupe local inconnu")
+
+// ErrEmptyGroupLink est rendue quand ni l'identifiant ni le chemin du groupe
+// externe ne sont renseignés : le lien ne pourrait apparier personne.
+var ErrEmptyGroupLink = errors.New("identifiant ou chemin du groupe externe requis")
+
+// GroupLinksGet retourne tous les liens déclarés pour un connecteur.
+func GroupLinksGet(connector string) ([]models.Group_links, error) {
+	links := []models.Group_links{}
+	db, err := OpenGorm()
+	if err != nil {
+		return links, err
+	}
+	err = db.Where("connector = ?", connector).Order("gid, id").Find(&links).Error
+	return links, err
+}
+
+// GroupLinksByGroup retourne les liens d'un seul groupe local.
+func GroupLinksByGroup(connector string, gid uint) ([]models.Group_links, error) {
+	links := []models.Group_links{}
+	db, err := OpenGorm()
+	if err != nil {
+		return links, err
+	}
+	err = db.Where("connector = ? AND gid = ?", connector, gid).Order("id").Find(&links).Error
+	return links, err
+}
+
+// GroupLinkAdd déclare un lien. Le groupe local doit exister ; un lien déjà
+// présent est retourné tel quel plutôt que dupliqué.
+func GroupLinkAdd(link models.Group_links) (models.Group_links, error) {
+	link.ExternalID = strings.TrimSpace(link.ExternalID)
+	link.ExternalPath = strings.Trim(strings.TrimSpace(link.ExternalPath), "/")
+	if link.ExternalID == "" && link.ExternalPath == "" {
+		return link, ErrEmptyGroupLink
+	}
+
+	db, err := OpenGorm()
+	if err != nil {
+		return link, err
+	}
+
+	var group models.Groups
+	if err := db.Where("id = ?", link.Gid).Limit(1).Find(&group).Error; err != nil {
+		return link, err
+	}
+	if group.ID == 0 {
+		return link, ErrUnknownGroup
+	}
+
+	existing := models.Group_links{}
+	err = db.Where("connector = ? AND gid = ? AND external_id = ? AND external_path = ?",
+		link.Connector, link.Gid, link.ExternalID, link.ExternalPath).Limit(1).Find(&existing).Error
+	if err != nil {
+		return link, err
+	}
+	if existing.ID != 0 {
+		return existing, nil
+	}
+
+	err = db.Create(&link).Error
+	return link, err
+}
+
+// GroupLinkDelete supprime un lien du connecteur.
+func GroupLinkDelete(connector string, id uint) (int, error) {
+	db, err := OpenGorm()
+	if err != nil {
+		return 0, err
+	}
+	res := db.Where("connector = ? AND id = ?", connector, id).Delete(&models.Group_links{})
+	return int(res.RowsAffected), res.Error
+}
+
+// RolesSyncFromConnector aligne les appartenances d'un utilisateur sur ce que
+// le fournisseur externe a répondu. Seuls les groupes cités dans le mapping du
+// connecteur sont touchés : une appartenance attribuée à la main à un groupe
+// non mappé n'est jamais retirée.
+func RolesSyncFromConnector(connector string, uid uint, granted []uint) ([]uint, []uint, error) {
+	db, err := OpenGorm()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	links, err := GroupLinksGet(connector)
+	if err != nil {
+		return nil, nil, err
+	}
+	mapped := map[uint]bool{}
+	for _, link := range links {
+		mapped[link.Gid] = true
+	}
+
+	grantedSet := map[uint]bool{}
+	for _, gid := range granted {
+		if mapped[gid] {
+			grantedSet[gid] = true
+		}
+	}
+
+	roles := []models.Roles{}
+	if err := db.Where("user = ?", uid).Find(&roles).Error; err != nil {
+		return nil, nil, err
+	}
+	current := map[uint]bool{}
+	for _, role := range roles {
+		current[role.Gid] = true
+	}
+
+	added := []uint{}
+	for gid := range grantedSet {
+		if current[gid] {
+			continue
+		}
+		if err := db.Create(&models.Roles{Gid: gid, User: uid}).Error; err != nil {
+			return added, nil, err
+		}
+		added = append(added, gid)
+	}
+
+	removed := []uint{}
+	for gid := range current {
+		if !mapped[gid] || grantedSet[gid] {
+			continue
+		}
+		if err := db.Where("gid = ? AND user = ?", gid, uid).Delete(&models.Roles{}).Error; err != nil {
+			return added, removed, err
+		}
+		removed = append(removed, gid)
+	}
+
+	sort.Slice(added, func(i, j int) bool { return added[i] < added[j] })
+	sort.Slice(removed, func(i, j int) bool { return removed[i] < removed[j] })
+	return added, removed, nil
 }

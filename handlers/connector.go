@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"datalchemist/utils/gitlabauth"
 	"datalchemist/utils/gitsync"
 
 	"github.com/gin-gonic/gin"
@@ -205,5 +206,92 @@ func connectorError(c *gin.Context, err error) {
 		// ressort : le message est utile et ne révèle rien du serveur.
 		log.Print("ERROR handlers : connector git ", err)
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+	}
+}
+
+// ---- Connecteur GitLab (authentification)
+
+// connectorGitlabRequest est le corps de PUT /api/connector/gitlab : la
+// configuration publique et, à part, le secret d'application à modifier
+// (absent = inchangé, vide = effacé).
+type connectorGitlabRequest struct {
+	Config      gitlabauth.Config           `json:"config"`
+	Credentials gitlabauth.CredentialsPatch `json:"credentials"`
+}
+
+// ConnectorGitlabGet renvoie la configuration publique et l'état courant.
+func ConnectorGitlabGet(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"settings": gitlabauth.Default.Settings(),
+		"status":   gitlabauth.Default.Status(),
+	})
+}
+
+// ConnectorGitlabSave enregistre la configuration.
+func ConnectorGitlabSave(c *gin.Context) {
+	var request connectorGitlabRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "requête illisible"})
+		return
+	}
+	if err := gitlabauth.Default.Save(request.Config, request.Credentials); err != nil {
+		connectorGitlabError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"settings": gitlabauth.Default.Settings(),
+		"status":   gitlabauth.Default.Status(),
+	})
+}
+
+// ConnectorGitlabTest vérifie que l'instance GitLab répond et parle OpenID
+// Connect, sans rien enregistrer.
+func ConnectorGitlabTest(c *gin.Context) {
+	var request connectorGitlabRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "requête illisible"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	defer cancel()
+	result, err := gitlabauth.Default.Test(ctx, request.Config)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"reachable": false, "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// ConnectorGitlabEnable ouvre l'authentification GitLab.
+func ConnectorGitlabEnable(c *gin.Context) {
+	status, err := gitlabauth.Default.Enable()
+	if err != nil {
+		connectorGitlabError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, status)
+}
+
+// ConnectorGitlabDisable ferme l'authentification GitLab.
+func ConnectorGitlabDisable(c *gin.Context) {
+	if err := gitlabauth.Default.Disable(); err != nil {
+		connectorGitlabError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gitlabauth.Default.Status())
+}
+
+// connectorGitlabError rend à l'administrateur les erreurs qu'il peut
+// corriger, et journalise les autres sans détail côté client.
+func connectorGitlabError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, gitlabauth.ErrUnavailable),
+		errors.Is(err, gitlabauth.ErrNotConfigured),
+		errors.Is(err, gitlabauth.ErrNotEnabled),
+		errors.Is(err, gitlabauth.ErrNoClientSecret):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		log.Printf("Connecteur GitLab : %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "opération impossible"})
 	}
 }

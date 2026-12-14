@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -79,5 +81,101 @@ func TestConnectorGitWebhookRejectsUnsignedCalls(t *testing.T) {
 	r.ServeHTTP(w, request)
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("unsigned webhook answered %d, want 401", w.Code)
+	}
+}
+
+func gitlabRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/api/connector/gitlab", ConnectorGitlabGet)
+	r.POST("/api/connector/gitlab/enable", ConnectorGitlabEnable)
+	r.GET("/api/group/links", GroupLinksAll)
+	r.GET("/api/group/:id/links", GroupLinksGet)
+	r.POST("/api/group/:id/links", GroupLinkAdd)
+	r.DELETE("/api/group/:id/links/:lid", GroupLinkDelete)
+	return r
+}
+
+// Le secret d'application ne doit jamais sortir, seulement sa présence.
+func TestConnectorGitlabGetExposesNoClientSecret(t *testing.T) {
+	setupTestDatabase(t)
+	r := gitlabRouter()
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/connector/gitlab", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	body := w.Body.String()
+	if strings.Contains(body, `"client_secret"`) {
+		t.Fatalf("response exposes the client secret: %s", body)
+	}
+	for _, expected := range []string{`"has_client_secret"`, `"mapped_groups"`} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("response lacks %s: %s", expected, body)
+		}
+	}
+}
+
+func TestConnectorGitlabEnableRequiresConfiguration(t *testing.T) {
+	setupTestDatabase(t)
+	r := gitlabRouter()
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/connector/gitlab/enable", nil))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("enable while unconfigured answered %d, want 400", w.Code)
+	}
+}
+
+func TestGroupLinksEndpointsValidateTheirTargets(t *testing.T) {
+	setupTestDatabase(t)
+	r := gitlabRouter()
+
+	// Groupe absent, connecteur inconnu, corps vide : autant de refus.
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/group/abc/links", ""},
+		{http.MethodGet, "/api/group/1/links?connector=ldap", ""},
+		{http.MethodPost, "/api/group/1/links", `{}`},
+		{http.MethodPost, "/api/group/999/links", `{"external_path":"datalchemist"}`},
+	} {
+		w := httptest.NewRecorder()
+		request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		request.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, request)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("%s %s answered %d, want 400 (%s)", tc.method, tc.path, w.Code, w.Body.String())
+		}
+	}
+
+	// Le groupe administrateur existe toujours : on y accroche un lien, puis on
+	// le retire.
+	w := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/group/1/links", strings.NewReader(`{"external_id":"45","external_path":"datalchemist/core"}`))
+	request.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, request)
+	if w.Code != http.StatusOK {
+		t.Fatalf("add link answered %d: %s", w.Code, w.Body.String())
+	}
+	var created struct {
+		ID uint `json:"id"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil || created.ID == 0 {
+		t.Fatalf("réponse inattendue : %s (%v)", w.Body.String(), err)
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/links", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "datalchemist/core") {
+		t.Fatalf("liste des liens inattendue : %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/group/1/links/%d", created.ID), nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("delete link answered %d: %s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/group/1/links/%d", created.ID), nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("delete twice answered %d, want 404", w.Code)
 	}
 }

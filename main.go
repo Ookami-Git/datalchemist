@@ -7,6 +7,7 @@ import (
 	"datalchemist/middlewares"
 	"datalchemist/routes"
 	"datalchemist/utils"
+	"datalchemist/utils/gitlabauth"
 	"datalchemist/utils/gitsync"
 	"embed"
 	"fmt"
@@ -151,6 +152,11 @@ func main() {
 	// Le connecteur Git ne démarre qu'après les secrets : son jeton est chiffré
 	// avec la clé de l'instance.
 	if err := gitsync.Start(); err != nil {
+		log.Fatal(err)
+	}
+	// Même raison pour le connecteur GitLab : son secret d'application est
+	// chiffré avec la clé de l'instance.
+	if err := gitlabauth.Start(); err != nil {
 		log.Fatal(err)
 	}
 
