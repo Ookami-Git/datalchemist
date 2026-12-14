@@ -59,11 +59,10 @@
   overflow: hidden;
 }
 
-/* Re-introducing the stylish hover effect with translation */
+/* Survol : légère surbrillance, sans déplacement */
 .view-card:hover,
 .grid-stack-item-content.card:hover {
   box-shadow: var(--dc-card-shadow-hover);
-  transform: translateY(-3px);
   border-color: var(--dc-hover-border) !important;
 }
 
