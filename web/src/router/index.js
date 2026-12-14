@@ -9,6 +9,7 @@ import editsource from '@/components/edit/source.vue'
 import edititem from '@/components/edit/item.vue'
 import editview from '@/components/edit/view.vue'
 import profil from '@/components/profil.vue'
+import apidocs from '@/components/apidocs.vue'
 import view from '@/components/view.vue'
 import item from '@/components/view/preview.vue'
 import home from '@/components/home.vue'
@@ -39,6 +40,12 @@ const router = createRouter({
             name: "profil",
             path: '/profile', 
             component: profil,
+            meta: { requiresAuth: true }
+        },
+        {
+            name: "apidocs",
+            path: '/api-docs',
+            component: apidocs,
             meta: { requiresAuth: true }
         },
         {

@@ -233,7 +233,7 @@ echo 'export DOCKER_PASSWORD="votre_mot_de_passe_ou_token_docker"' >> ~/.bashrc
 | "Frontend ne se met pas à jour" | Vérifier que Vite tourne sur 5173                           |
 | `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN` | `pnpm install` dans `/workspace/web`. Si l'erreur persiste, un `node_modules` de l'hôte a fuité dans le conteneur : `docker volume rm <projet>_web-node-modules` puis rebuild |
 | Corepack demande `Do you want to continue?` | L'image n'a pas la version de pnpm attendue en cache : rebuild après avoir aligné `PNPM_VERSION` (Dockerfile) sur `packageManager` (`web/package.json`) |
-| `claude native binary not installed` | Le postinstall a été bloqué par npm 12 : le paquet doit figurer dans `--allow-scripts` (voir Dockerfile), puis rebuild |
+| `claude native binary not installed` | Le postinstall a été bloqué par npm 12. Au build : le paquet doit figurer dans `--allow-scripts` (voir Dockerfile), puis rebuild. Après une mise à jour automatique de `claude` : `postCreateCommand` enregistre `allow-scripts` dans le npmrc utilisateur (`/root/.npmrc`) pour l'éviter ; pour réparer à la main, `node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"` |
 
 ## 📌 Notes importantes
 

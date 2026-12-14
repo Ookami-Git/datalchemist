@@ -194,3 +194,143 @@ func TestDuplicateCopiesEntityAndLinks(t *testing.T) {
 		t.Fatal("duplicating a missing source must fail")
 	}
 }
+
+func TestGroupLinksRequireAnExistingGroupAndAValue(t *testing.T) {
+	dbGorm = nil
+	viper.Set("database", filepath.Join(t.TempDir(), "test.sqlite"))
+	defer func() { dbGorm = nil }()
+
+	if err := Init(); err != nil {
+		t.Fatalf("initialize database: %v", err)
+	}
+
+	gid := GroupAdd(models.Groups{Name: "core"})
+	if gid == 0 {
+		t.Fatal("create group")
+	}
+
+	// La déclaration des groupes reste manuelle : lier un groupe inexistant
+	// n'en crée pas un.
+	if _, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid + 100, ExternalPath: "datalchemist"}); !errors.Is(err, ErrUnknownGroup) {
+		t.Fatalf("lien vers un groupe inconnu : %v", err)
+	}
+	if _, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid}); !errors.Is(err, ErrEmptyGroupLink) {
+		t.Fatalf("lien sans identifiant ni chemin : %v", err)
+	}
+
+	// Le chemin est nettoyé, et un doublon ne crée pas de seconde ligne.
+	first, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid, ExternalPath: " /datalchemist/core/ "})
+	if err != nil {
+		t.Fatalf("add link: %v", err)
+	}
+	if first.ExternalPath != "datalchemist/core" {
+		t.Fatalf("chemin non normalisé : %q", first.ExternalPath)
+	}
+	again, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid, ExternalPath: "datalchemist/core"})
+	if err != nil {
+		t.Fatalf("add duplicate link: %v", err)
+	}
+	if again.ID != first.ID {
+		t.Fatalf("un doublon doit être rendu tel quel : %d puis %d", first.ID, again.ID)
+	}
+
+	// Plusieurs groupes GitLab peuvent alimenter le même groupe local.
+	if _, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid, ExternalID: "45"}); err != nil {
+		t.Fatalf("add second link: %v", err)
+	}
+	links, err := GroupLinksByGroup("gitlab", gid)
+	if err != nil {
+		t.Fatalf("list links: %v", err)
+	}
+	if len(links) != 2 {
+		t.Fatalf("deux liens attendus, %d obtenus", len(links))
+	}
+
+	// Un lien d'un autre connecteur n'est pas visible, ni supprimable.
+	if deleted, err := GroupLinkDelete("autre", first.ID); err != nil || deleted != 0 {
+		t.Fatalf("suppression hors connecteur : %d %v", deleted, err)
+	}
+	if deleted, err := GroupLinkDelete("gitlab", first.ID); err != nil || deleted != 1 {
+		t.Fatalf("suppression du lien : %d %v", deleted, err)
+	}
+
+	// Supprimer le groupe local emporte ses liens.
+	if _, err := GroupDelete(int(gid)); err != nil {
+		t.Fatalf("delete group: %v", err)
+	}
+	links, err = GroupLinksGet("gitlab")
+	if err != nil {
+		t.Fatalf("list links: %v", err)
+	}
+	if len(links) != 0 {
+		t.Fatalf("les liens du groupe supprimé subsistent : %v", links)
+	}
+}
+
+func TestRolesSyncFromConnectorLeavesManualMembershipsAlone(t *testing.T) {
+	dbGorm = nil
+	viper.Set("database", filepath.Join(t.TempDir(), "test.sqlite"))
+	defer func() { dbGorm = nil }()
+
+	if err := Init(); err != nil {
+		t.Fatalf("initialize database: %v", err)
+	}
+
+	uid := UserAdd(models.Users{Name: "chloe", Type: "gitlab"})
+	mapped := GroupAdd(models.Groups{Name: "core"})
+	other := GroupAdd(models.Groups{Name: "readers"})
+	manual := GroupAdd(models.Groups{Name: "ops"})
+	if uid == 0 || mapped == 0 || other == 0 || manual == 0 {
+		t.Fatal("create fixtures")
+	}
+	for _, gid := range []uint{mapped, other} {
+		if _, err := GroupLinkAdd(models.Group_links{Connector: "gitlab", Gid: gid, ExternalPath: "chemin/" + strconv.Itoa(int(gid))}); err != nil {
+			t.Fatalf("link group: %v", err)
+		}
+	}
+	// Appartenances de départ : une attribuée à la main hors mapping, une
+	// mappée qui n'est plus accordée.
+	RolesAdd(models.Roles{Gid: manual, User: uid})
+	RolesAdd(models.Roles{Gid: other, User: uid})
+
+	added, removed, err := RolesSyncFromConnector("gitlab", uid, []uint{mapped})
+	if err != nil {
+		t.Fatalf("sync roles: %v", err)
+	}
+	if len(added) != 1 || added[0] != mapped {
+		t.Fatalf("ajouts inattendus : %v", added)
+	}
+	if len(removed) != 1 || removed[0] != other {
+		t.Fatalf("retraits inattendus : %v", removed)
+	}
+
+	roles := []models.Roles{}
+	db, err := OpenGorm()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Where("user = ?", uid).Order("gid").Find(&roles).Error; err != nil {
+		t.Fatalf("read roles: %v", err)
+	}
+	gids := []uint{}
+	for _, role := range roles {
+		gids = append(gids, role.Gid)
+	}
+	expected := []uint{mapped, manual}
+	if mapped > manual {
+		expected = []uint{manual, mapped}
+	}
+	if len(gids) != 2 || gids[0] != expected[0] || gids[1] != expected[1] {
+		t.Fatalf("appartenances finales inattendues : %v", gids)
+	}
+
+	// Un groupe accordé mais non mappé n'est pas attribué : le mapping est la
+	// seule source d'autorité du connecteur.
+	added, _, err = RolesSyncFromConnector("gitlab", uid, []uint{manual})
+	if err != nil {
+		t.Fatalf("sync roles: %v", err)
+	}
+	if len(added) != 0 {
+		t.Fatalf("un groupe non mappé ne doit pas être accordé : %v", added)
+	}
+}

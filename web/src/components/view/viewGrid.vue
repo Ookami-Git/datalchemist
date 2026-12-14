@@ -83,12 +83,17 @@ onMounted(() => {
             :class="item.autoResize ? 'auto-resize-enabled' : 'auto-resize-disabled'" :gs-x="item.x" :gs-y="item.y"
             :gs-w="item.w" :gs-h="item.h" :gs-id="item.id" :id="item.id">
             <div class="grid-stack-item-content card">
-                <div v-if="item.title" class="card-header widget-card-header" v-html="item.title"></div>
-                <div class="card-body">
-                    <Item v-if="itemData(item.itemid)" :data="itemData(item.itemid)"
-                        :itemDescribe="props.viewItems[`i${item.itemid}`]" />
-                    <div v-else>
-                        <placeHolder />
+                <!-- GridStack.resizeToContent() ne mesure que le premier enfant du contenu :
+                     en-tête et corps partagent donc une enveloppe, sinon un widget titré
+                     en autoResize prend la hauteur de son seul en-tête. -->
+                <div class="widget-card-inner">
+                    <div v-if="item.title" class="card-header widget-card-header" v-html="item.title"></div>
+                    <div class="card-body">
+                        <Item v-if="itemData(item.itemid)" :data="itemData(item.itemid)"
+                            :itemDescribe="props.viewItems[`i${item.itemid}`]" />
+                        <div v-else>
+                            <placeHolder />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -100,5 +105,22 @@ onMounted(() => {
 /* Gridstack custom spacing */
 .grid-stack {
     margin-top: 10px;
+}
+
+/* Enveloppe en-tête + corps : reprend la colonne flex de la carte. */
+.widget-card-inner {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Taille fixe : l'enveloppe remplit la carte, le corps défile à l'intérieur. */
+.auto-resize-disabled .widget-card-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* autoResize : hauteur naturelle, c'est elle que GridStack mesure. */
+.auto-resize-enabled .widget-card-inner {
+    flex: 0 0 auto;
 }
 </style>

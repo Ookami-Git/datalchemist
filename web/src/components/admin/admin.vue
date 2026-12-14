@@ -1,17 +1,19 @@
 <script setup>
 import { computed, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import global from './global.vue'
 import acl from './acl.vue'
 import users from './users.vue'
 import groups from './groups.vue'
 import navbar from './navbar.vue'
 import connectors from './connectors.vue'
+import apitokens from './apitokens.vue'
 
 const parameters = inject('parameters');
 const save = inject('save');
 const skipNextRouteTransition = inject('skipNextRouteTransition', null);
 const route = useRoute();
+const router = useRouter();
 
 const goNoTransition = () => {
     if (skipNextRouteTransition) {
@@ -25,7 +27,8 @@ const tabs = {
     users,
     groups,
     navbar,
-    connectors
+    connectors,
+    apitokens
 }
 
 const navigationItems = [
@@ -35,6 +38,7 @@ const navigationItems = [
     { page: 'groups', icon: 'bi bi-collection-fill', labelKey: 'admin.groups.header' },
     { page: 'acl', icon: 'bi bi-shield-lock-fill', labelKey: 'admin.acl.header' },
     { page: 'connectors', icon: 'bi bi-plug-fill', labelKey: 'admin.connectors.header' },
+    { page: 'apitokens', icon: 'bi bi-key-fill', labelKey: 'apitokens.header' },
 ];
 
 const activeTab = computed(() => tabs[route.params.page] || global);
@@ -75,6 +79,12 @@ async function handleAdminTabClick(event, page, navigate) {
 
     if (route.params.page === page) {
         event.preventDefault();
+        // Déjà sur cet onglet : s'il affiche un sous-écran (?connector=…), le
+        // lien ramène à sa racine.
+        if (Object.keys(route.query).length > 0) {
+            goNoTransition();
+            router.push({ name: 'admin', params: { page } });
+        }
         return;
     }
 

@@ -2,8 +2,10 @@
 package routes
 
 import (
+	"datalchemist/apidocs"
 	"datalchemist/controllers"
 	"datalchemist/handlers"
+	"datalchemist/mcpserver"
 	"datalchemist/middlewares"
 	"datalchemist/utils/gitsync"
 
@@ -11,6 +13,10 @@ import (
 )
 
 func SetupRoutes(r *gin.Engine) {
+
+	// Serveur MCP pour les assistants IA : authentifié par jeton API, chaque
+	// outil rejoue un appel à l'API ci-dessous avec les droits de l'utilisateur.
+	r.Any("/mcp", gin.WrapH(mcpserver.Handler(r)))
 
 	public := r.Group("/")
 	{
@@ -20,6 +26,10 @@ func SetupRoutes(r *gin.Engine) {
 		public.POST("/api/setup", handlers.SetupAdmin)
 
 		public.POST("/api/auth/login", controllers.Login)
+		// Authentification GitLab : la redirection et son retour sont publics,
+		// c'est le state en cookie qui lie les deux.
+		public.GET("/api/auth/gitlab", controllers.GitlabLogin)
+		public.GET("/api/auth/gitlab/callback", controllers.GitlabCallback)
 		public.GET("/api/auth/logout", controllers.Logout)
 		public.GET("/api/auth/status", controllers.AuthStatus)
 
@@ -47,8 +57,15 @@ func SetupRoutes(r *gin.Engine) {
 
 		protected.GET("/api/user", controllers.CurrentUser)
 		protected.PUT("/api/user", handlers.UserSelfUpdate)
-		protected.POST("/api/user/password", handlers.UserPasswordUpdate)
+		protected.POST("/api/user/password", middlewares.SessionOnlyMiddleware(), handlers.UserPasswordUpdate)
+		// Jetons API : gérés uniquement depuis une session, jamais par un jeton.
+		protected.GET("/api/user/tokens", middlewares.SessionOnlyMiddleware(), handlers.ApiTokenList)
+		protected.POST("/api/user/tokens", middlewares.SessionOnlyMiddleware(), handlers.ApiTokenCreate)
+		protected.DELETE("/api/user/tokens/:id", middlewares.SessionOnlyMiddleware(), handlers.ApiTokenRevoke)
 		protected.GET("/api/auth/isadmin", controllers.IsAdmin)
+		// Spécification OpenAPI, lue par la page de documentation et les IA.
+		protected.GET("/api/openapi.yaml", apidocs.Handler)
+		protected.GET("/api/guide", apidocs.GuideHandler)
 
 		//Require Auth + Admin
 		protected.Use(middlewares.AdminMiddleware())
@@ -97,6 +114,14 @@ func SetupRoutes(r *gin.Engine) {
 		protected.DELETE("/api/group/:id", handlers.GroupDelete)
 		protected.GET("/api/groups", handlers.GroupsGet)
 
+		protected.GET("/api/group/links", handlers.GroupLinksAll)
+		protected.GET("/api/group/:id/links", handlers.GroupLinksGet)
+		protected.POST("/api/group/:id/links", handlers.GroupLinkAdd)
+		protected.DELETE("/api/group/:id/links/:lid", handlers.GroupLinkDelete)
+
+		protected.GET("/api/tokens", middlewares.SessionOnlyMiddleware(), handlers.ApiTokenListAll)
+		protected.DELETE("/api/tokens/:id", middlewares.SessionOnlyMiddleware(), handlers.ApiTokenRevokeAny)
+
 		protected.GET("/api/roles/users", handlers.RolesByUsers)
 		protected.GET("/api/roles/groups", handlers.RolesByGroups)
 		protected.POST("/api/roles", handlers.RolesAdd)
@@ -125,5 +150,15 @@ func SetupRoutes(r *gin.Engine) {
 		protected.POST("/api/connector/git/sync", handlers.ConnectorGitSync)
 		protected.GET("/api/connector/git/conflict/:kind/:id", handlers.ConnectorGitConflict)
 		protected.POST("/api/connector/git/conflict/:kind/:id/resolve", handlers.ConnectorGitResolve)
+
+		protected.GET("/api/connector/gitlab", handlers.ConnectorGitlabGet)
+		protected.PUT("/api/connector/gitlab", handlers.ConnectorGitlabSave)
+		protected.POST("/api/connector/gitlab/test", handlers.ConnectorGitlabTest)
+		protected.POST("/api/connector/gitlab/enable", handlers.ConnectorGitlabEnable)
+		protected.POST("/api/connector/gitlab/disable", handlers.ConnectorGitlabDisable)
+
+		// L'annuaire LDAP se configure par les paramètres `ldap_*` : seul son
+		// test de connexion a une route.
+		protected.POST("/api/connector/ldap/test", controllers.ConnectorLdapTest)
 	}
 }

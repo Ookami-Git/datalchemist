@@ -1,7 +1,11 @@
 // models.go
 package models
 
-import "github.com/golang-jwt/jwt/v5"
+import (
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
 
 // ---- Database type
 type Parameters struct {
@@ -164,4 +168,51 @@ type Sync_states struct {
 	Kind      string `gorm:"index:idx_sync_state,unique;not null"`
 	EntityID  uint   `gorm:"index:idx_sync_state,unique;not null"`
 	Hash      string `gorm:"not null"`
+}
+
+// Group_links lie un groupe local à un groupe d'un fournisseur externe. Le
+// couple est libre : un groupe local peut être alimenté par plusieurs groupes
+// GitLab, et un même groupe GitLab peut alimenter plusieurs groupes locaux.
+// ExternalID est l'identifiant numérique du groupe, stable au renommage comme
+// au déplacement ; ExternalPath son chemin complet, seul disponible quand le
+// connecteur n'a que les claims OIDC. L'un des deux suffit.
+type Group_links struct {
+	ID           uint   `gorm:"primary_key" json:"id"`
+	Connector    string `gorm:"index:idx_group_link,unique;not null" json:"connector"`
+	Gid          uint   `gorm:"index:idx_group_link,unique;not null" json:"gid"`
+	ExternalID   string `gorm:"index:idx_group_link,unique" json:"external_id"`
+	ExternalPath string `gorm:"index:idx_group_link,unique" json:"external_path"`
+
+	Group_ Groups `gorm:"foreignKey:Gid"`
+}
+
+// Api_tokens est un jeton d'accès personnel à l'API. Il agit avec les droits de
+// son propriétaire, évalués à chaque requête (admin, ACL), restreints par sa
+// portée. Seule l'empreinte SHA-256 est stockée : le jeton en clair n'est
+// montré qu'une fois, à sa création.
+type Api_tokens struct {
+	ID         uint       `gorm:"primary_key" json:"id"`
+	User       uint       `gorm:"index;not null" json:"user"`
+	Name       string     `gorm:"not null" json:"name"`
+	Hash       string     `gorm:"uniqueIndex;not null" json:"-"`
+	Prefix     string     `gorm:"not null" json:"prefix"`
+	Scope      string     `gorm:"not null" json:"scope"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+// Portées d'un jeton API : la lecture n'autorise que les requêtes sans effet
+// (GET, HEAD), l'écriture tout ce que l'utilisateur peut faire.
+const (
+	ApiTokenScopeRead  = "read"
+	ApiTokenScopeWrite = "write"
+)
+
+// ApiTokenInput est la demande de création d'un jeton. Sans expires_at, le
+// jeton n'expire pas.
+type ApiTokenInput struct {
+	Name      string     `json:"name"`
+	Scope     string     `json:"scope"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }

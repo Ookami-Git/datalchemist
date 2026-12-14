@@ -5,6 +5,7 @@ import (
 	"datalchemist/database"
 	"datalchemist/models"
 	"datalchemist/utils"
+	"datalchemist/utils/gitlabauth"
 	"datalchemist/utils/progress"
 	"datalchemist/utils/secrets"
 	"datalchemist/utils/token"
@@ -220,6 +221,9 @@ func ParametersGet(c *gin.Context) {
 			"auth":            false,
 		}
 	}
+	// L'écran de connexion doit savoir s'il affiche le bouton GitLab, et il le
+	// demande avant toute authentification.
+	Parameters["gitlab_login"] = gitlabauth.Enabled()
 	Parameters["release"] = map[string]string{
 		"version": viper.GetString("version"),
 		"date":    viper.GetString("date"),
@@ -671,6 +675,116 @@ func GroupDelete(c *gin.Context) {
 	id, err = database.GroupDelete(int(id))
 	checkErr(err, c)
 	c.JSON(200, id)
+}
+
+// ---- Liens vers les groupes d'un fournisseur externe
+//
+// La déclaration des groupes locaux reste manuelle : ces endpoints ne font que
+// lier un groupe existant à un ou plusieurs groupes GitLab, par identifiant
+// numérique ou par chemin complet.
+
+// externalConnectors liste les connecteurs qui peuvent alimenter un groupe.
+var externalConnectors = map[string]bool{gitlabauth.Connector: true}
+
+// groupLinkTarget lit le groupe visé et le connecteur demandé.
+func groupLinkTarget(c *gin.Context) (uint, string, bool) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(400, gin.H{"error": "invalid id"})
+		return 0, "", false
+	}
+	connector := c.DefaultQuery("connector", gitlabauth.Connector)
+	if !externalConnectors[connector] {
+		c.JSON(400, gin.H{"error": "unknown connector"})
+		return 0, "", false
+	}
+	return uint(id), connector, true
+}
+
+// GroupLinksGet liste les groupes externes liés à un groupe local.
+func GroupLinksGet(c *gin.Context) {
+	gid, connector, ok := groupLinkTarget(c)
+	if !ok {
+		return
+	}
+	links, err := database.GroupLinksByGroup(connector, gid)
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(200, links)
+}
+
+// GroupLinksAll liste tous les liens d'un connecteur, pour l'écran des groupes
+// qui les affiche en une fois.
+func GroupLinksAll(c *gin.Context) {
+	connector := c.DefaultQuery("connector", gitlabauth.Connector)
+	if !externalConnectors[connector] {
+		c.JSON(400, gin.H{"error": "unknown connector"})
+		return
+	}
+	links, err := database.GroupLinksGet(connector)
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(200, links)
+}
+
+// GroupLinkAdd déclare un lien vers un groupe externe.
+func GroupLinkAdd(c *gin.Context) {
+	gid, connector, ok := groupLinkTarget(c)
+	if !ok {
+		return
+	}
+	var request struct {
+		ExternalID   string `json:"external_id"`
+		ExternalPath string `json:"external_path"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(400, gin.H{"error": "requête illisible"})
+		return
+	}
+
+	link, err := database.GroupLinkAdd(models.Group_links{
+		Connector:    connector,
+		Gid:          gid,
+		ExternalID:   request.ExternalID,
+		ExternalPath: request.ExternalPath,
+	})
+	switch {
+	case errors.Is(err, database.ErrUnknownGroup), errors.Is(err, database.ErrEmptyGroupLink):
+		c.JSON(400, gin.H{"error": err.Error()})
+		return
+	case err != nil:
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(200, link)
+}
+
+// GroupLinkDelete retire un lien. Le groupe local et les appartenances déjà
+// accordées ne sont pas touchés : la prochaine connexion fera le ménage.
+func GroupLinkDelete(c *gin.Context) {
+	_, connector, ok := groupLinkTarget(c)
+	if !ok {
+		return
+	}
+	lid, err := strconv.Atoi(c.Param("lid"))
+	if err != nil || lid <= 0 {
+		c.JSON(400, gin.H{"error": "invalid link id"})
+		return
+	}
+	deleted, err := database.GroupLinkDelete(connector, uint(lid))
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+	if deleted == 0 {
+		c.JSON(404, gin.H{"error": "link not found"})
+		return
+	}
+	c.JSON(200, gin.H{"status": "OK"})
 }
 
 func RolesByUsers(c *gin.Context) {

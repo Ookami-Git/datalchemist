@@ -18,6 +18,7 @@ minimumReleaseAge: 1440
 # Keep this list minimal, and re-review before adding to it.
 allowBuilds:
   "@parcel/watcher": true # native file-watcher binding (vite/sass dep)
+  '@scarf/scarf': set this to true or false
   esbuild: true # downloads/links its platform binary
   fsevents: true # macOS-only file-watcher binding
   # Pulled in by @vue-flow/core. Its postinstall only rewrites lib/index.* to

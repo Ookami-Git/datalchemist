@@ -1,9 +1,10 @@
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 const router = useRouter();
+const route = useRoute();
 
 const username = ref('');
 const password = ref('');
@@ -12,6 +13,14 @@ const errorMessage = ref('');
 
 const apiUrl = inject('apiUrl');
 const parameters = inject('parameters', ref({}));
+
+// Le connecteur GitLab s'annonce dans les paramètres publics : sans lui, le
+// bouton n'a pas lieu d'être.
+const gitlabEnabled = computed(() => Boolean(parameters.value?.gitlab_login));
+
+// La connexion GitLab est une vraie navigation, pas un appel XHR : le
+// navigateur doit suivre la redirection vers le fournisseur.
+const gitlabLoginUrl = `${window.location.origin}${window.location.pathname}api/auth/gitlab`;
 
 const appName = computed(() => {
     const raw = parameters.value;
@@ -53,6 +62,11 @@ const handleSystemThemeChange = (e) => {
 };
 
 onMounted(() => {
+    // Le retour d'un fournisseur externe qui a échoué revient ici avec son
+    // motif en query.
+    if (route.query.error) {
+        errorMessage.value = String(route.query.error);
+    }
     systemThemeMQ = window.matchMedia('(prefers-color-scheme: dark)');
     systemThemeMQ.addEventListener('change', handleSystemThemeChange);
 });
@@ -170,6 +184,19 @@ const login = async () => {
                             {{ errorMessage }}
                         </div>
                     </form>
+
+                    <template v-if="gitlabEnabled">
+                        <div class="login-separator my-4">
+                            <span>{{ $t('auth.or') }}</span>
+                        </div>
+
+                        <div class="d-grid">
+                            <a :href="gitlabLoginUrl" class="btn btn-outline-primary btn-lg py-3">
+                                <i class="bi bi-gitlab me-2"></i>
+                                <span>{{ $t('auth.gitlab') }}</span>
+                            </a>
+                        </div>
+                    </template>
                 </div>
             </div>
         </div>

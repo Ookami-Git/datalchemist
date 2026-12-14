@@ -36,6 +36,20 @@ const groupsList = computed(() =>
 
 const totalUsers = computed(() => usersList.value.length);
 
+// Les comptes servis par un connecteur externe (GitLab) ne se créent pas ici :
+// ils apparaissent à la première connexion, leur type n'est donc affiché qu'en
+// lecture.
+const TYPE_LABELS = { local: 'admin.users.local', ldap: 'admin.users.ldap', gitlab: 'admin.users.gitlab' };
+const TYPE_CLASSES = { local: 'text-bg-primary', ldap: 'text-bg-secondary', gitlab: 'text-bg-warning' };
+
+function typeLabel(type) {
+    return TYPE_LABELS[type] || type;
+}
+
+function typeClass(type) {
+    return TYPE_CLASSES[type] || 'text-bg-secondary';
+}
+
 const isNewUserDuplicate = computed(() => checkUsername(NewUser.value.name));
 
 const canCreateUser = computed(() => {
@@ -343,10 +357,8 @@ onMounted(() => {
                                             <th scope="row">{{ user.id }}</th>
                                             <td>{{ user.name }}</td>
                                             <td>
-                                                <span class="badge rounded-pill"
-                                                    :class="user.type === 'local' ? 'text-bg-primary' : 'text-bg-secondary'">
-                                                    {{ user.type === 'local' ? $t('admin.users.local') :
-                                                        $t('admin.users.ldap') }}
+                                                <span class="badge rounded-pill" :class="typeClass(user.type)">
+                                                    {{ $t(typeLabel(user.type)) }}
                                                 </span>
                                             </td>
                                             <td>
@@ -411,10 +423,19 @@ onMounted(() => {
                     </div>
                     <div class="mb-3">
                         <label for="InputType" class="form-label">{{ $t('admin.users.type') }}</label>
-                        <select class="form-select" id="InputType" v-model="UserAction.type">
+                        <select v-if="UserAction.type !== 'gitlab'" class="form-select" id="InputType"
+                            v-model="UserAction.type">
                             <option value="local">{{ $t('admin.users.local') }}</option>
                             <option value="ldap">{{ $t('admin.users.ldap') }}</option>
                         </select>
+                        <template v-else>
+                            <p class="mb-1">
+                                <span class="badge rounded-pill" :class="typeClass(UserAction.type)">
+                                    {{ $t(typeLabel(UserAction.type)) }}
+                                </span>
+                            </p>
+                            <div class="form-text">{{ $t('admin.users.externalhint') }}</div>
+                        </template>
                     </div>
                 </div>
                 <div v-if="UserAction.type == 'local'" class="modal-body">

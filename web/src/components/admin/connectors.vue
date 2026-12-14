@@ -1,7 +1,9 @@
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
+import ConnectorGitlab from './ConnectorGitlab.vue';
+import ConnectorLdap from './ConnectorLdap.vue';
 
 const apiUrl = inject('apiUrl');
 const save = inject('save');
@@ -14,6 +16,8 @@ save.value.safe();
 // porté par l'URL (?connector=git) pour que l'éditeur puisse y renvoyer.
 const CONNECTORS = [
     { id: 'git', icon: 'bi bi-git', titleKey: 'admin.connectors.git.cardTitle', descriptionKey: 'admin.connectors.git.cardDescription' },
+    { id: 'gitlab', icon: 'bi bi-gitlab', titleKey: 'admin.connectors.gitlab.cardTitle', descriptionKey: 'admin.connectors.gitlab.cardDescription' },
+    { id: 'ldap', icon: 'bi bi-diagram-3', titleKey: 'admin.connectors.ldap.cardTitle', descriptionKey: 'admin.connectors.ldap.cardDescription' },
 ];
 
 const selected = computed(() => CONNECTORS.find((connector) => connector.id === route.query.connector) || null);
@@ -55,6 +59,12 @@ const emptyClear = () => ({ token: false, passphrase: false, webhook_secret: fal
 
 const settings = ref(null);
 const status = ref(null);
+// La liste affiche l'état de chaque connecteur : celui de GitLab est chargé
+// ici, son écran de configuration se débrouille ensuite tout seul.
+const gitlab = ref(null);
+// Le connecteur LDAP n'a pas de route dédiée : son état se lit dans les
+// paramètres `ldap_*` de l'instance.
+const ldap = ref(null);
 const form = ref(emptyForm());
 const original = ref(null);
 const credentials = ref(emptyCredentials());
@@ -177,6 +187,60 @@ async function fetchStatus() {
         console.error('Failed to refresh git connector status', requestError);
     }
 }
+
+async function fetchGitlab() {
+    try {
+        const response = await axios.get(`${apiUrl}/connector/gitlab`);
+        gitlab.value = response.data;
+    } catch (requestError) {
+        console.error('Failed to load gitlab connector', requestError);
+    }
+}
+
+async function fetchLdap() {
+    try {
+        const response = await axios.get(`${apiUrl}/parameters/admin`);
+        ldap.value = response.data;
+    } catch (requestError) {
+        console.error('Failed to load ldap connector', requestError);
+    }
+}
+
+const ldapEnabled = computed(() => ldap.value?.ldap === true || ldap.value?.ldap === 'true');
+
+// chips donne l'état à afficher sur la carte de chaque connecteur : chacun a
+// le sien, seul le connecteur Git parle de conflits.
+const chips = computed(() => {
+    const state = gitlab.value?.status;
+    let key = 'disabled';
+    let classes = 'text-bg-secondary';
+    let icon = 'bi bi-pause-circle';
+    if (state?.enabled) {
+        key = state.last_error ? 'error' : 'enabled';
+        classes = state.last_error ? 'text-bg-danger' : 'text-bg-success';
+        icon = state.last_error ? 'bi bi-x-octagon-fill' : 'bi bi-check-circle-fill';
+    }
+    return {
+        git: {
+            classes: stateChip.value.classes,
+            icon: stateChip.value.icon,
+            labelKey: `admin.connectors.git.state.${stateChip.value.key}`,
+            params: { count: conflicts.value.length },
+        },
+        gitlab: { classes, icon, labelKey: `admin.connectors.gitlab.state.${key}`, params: {} },
+        ldap: ldapEnabled.value
+            ? { classes: 'text-bg-success', icon: 'bi bi-check-circle-fill', labelKey: 'admin.connectors.ldap.state.enabled', params: {} }
+            : { classes: 'text-bg-secondary', icon: 'bi bi-pause-circle', labelKey: 'admin.connectors.ldap.state.disabled', params: {} },
+    };
+});
+
+// targets résume la cible configurée de chaque connecteur, affichée sous sa
+// carte.
+const targets = computed(() => ({
+    git: settings.value?.config?.url || '',
+    gitlab: gitlab.value?.settings?.config?.url || '',
+    ldap: ldap.value?.ldap_host ? `${ldap.value.ldap_host}:${ldap.value.ldap_port}` : '',
+}));
 
 async function saveSettings() {
     saving.value = true;
@@ -351,8 +415,17 @@ async function copyWebhookUrl() {
     }
 }
 
+// Les écrans GitLab et LDAP écrivent leur configuration eux-mêmes : au retour
+// sur la liste, quel que soit le chemin, leurs cartes relisent leur état.
+watch(selected, (current, previous) => {
+    if (!current && previous) {
+        fetchGitlab();
+        fetchLdap();
+    }
+});
+
 onMounted(async () => {
-    await fetchAll();
+    await Promise.all([fetchAll(), fetchGitlab(), fetchLdap()]);
     statusTimer = window.setInterval(fetchStatus, 5000);
 });
 
@@ -366,7 +439,7 @@ onBeforeUnmount(() => {
 <template>
     <section class="admin-connectors-page container-fluid px-0 py-1 py-lg-2">
         <div class="d-flex flex-column gap-3 gap-xxl-4">
-            <header class="card admin-connectors-hero shadow-sm">
+            <header v-if="!selected || selected.id === 'git'" class="card admin-connectors-hero shadow-sm">
                 <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
                     <div class="admin-connectors-hero-icon">
                         <i :class="selected ? selected.icon : 'bi bi-plug-fill'"></i>
@@ -388,12 +461,12 @@ onBeforeUnmount(() => {
                 </div>
             </header>
 
-            <div v-if="!available" class="alert alert-warning d-flex align-items-center gap-2 mb-0">
+            <div v-if="!available && (!selected || selected.id === 'git')" class="alert alert-warning d-flex align-items-center gap-2 mb-0">
                 <i class="bi bi-key-fill"></i>
                 <span>{{ $t('admin.connectors.unavailable') }}</span>
             </div>
 
-            <div v-if="error" class="alert alert-danger d-flex align-items-start gap-2 mb-0">
+            <div v-if="error && (!selected || selected.id === 'git')" class="alert alert-danger d-flex align-items-start gap-2 mb-0">
                 <i class="bi bi-x-octagon-fill mt-1"></i>
                 <span class="flex-grow-1">{{ error }}</span>
                 <button type="button" class="btn-close" aria-label="Close" @click="error = ''"></button>
@@ -410,9 +483,9 @@ onBeforeUnmount(() => {
                                 <div class="admin-connectors-card-icon">
                                     <i :class="connector.icon"></i>
                                 </div>
-                                <span class="badge rounded-pill admin-connectors-state-chip" :class="stateChip.classes">
-                                    <i :class="stateChip.icon" class="me-1"></i>
-                                    {{ $t(`admin.connectors.git.state.${stateChip.key}`, { count: conflicts.length }) }}
+                                <span class="badge rounded-pill admin-connectors-state-chip" :class="chips[connector.id].classes">
+                                    <i :class="chips[connector.id].icon" class="me-1"></i>
+                                    {{ $t(chips[connector.id].labelKey, chips[connector.id].params) }}
                                 </span>
                             </div>
                             <div>
@@ -420,9 +493,9 @@ onBeforeUnmount(() => {
                                 <p class="text-secondary small mb-0">{{ $t(connector.descriptionKey) }}</p>
                             </div>
                             <div class="mt-auto d-flex align-items-center justify-content-between">
-                                <span v-if="settings?.config?.url" class="small text-secondary text-truncate admin-connectors-card-target"
-                                    :title="settings.config.url">
-                                    <i class="bi bi-link-45deg me-1"></i>{{ settings.config.url }}
+                                <span v-if="targets[connector.id]" class="small text-secondary text-truncate admin-connectors-card-target"
+                                    :title="targets[connector.id]">
+                                    <i class="bi bi-link-45deg me-1"></i>{{ targets[connector.id] }}
                                 </span>
                                 <span v-else class="small text-secondary">{{ $t('admin.connectors.list.notConfigured') }}</span>
                                 <span class="admin-connectors-card-open ms-2">
@@ -433,6 +506,10 @@ onBeforeUnmount(() => {
                     </article>
                 </div>
             </div>
+
+            <ConnectorGitlab v-else-if="selected.id === 'gitlab'" @back="backToList" />
+
+            <ConnectorLdap v-else-if="selected.id === 'ldap'" @back="backToList" />
 
             <div v-else class="row g-3 g-xxl-4">
                 <!-- Configuration -->

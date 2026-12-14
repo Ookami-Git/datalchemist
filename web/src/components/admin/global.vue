@@ -26,8 +26,6 @@ const hasUnsavedChanges = computed(() => {
     );
 });
 
-const isLdapEnabled = computed(() => parameter.value?.ldap === true || parameter.value?.ldap === 'true');
-
 
 function cloneParameters(data) {
     return JSON.parse(JSON.stringify(data));
@@ -221,73 +219,6 @@ onMounted(async () => {
                                             {{ parameter.bg_color_dark }} - {{ parameter.bg_color2_dark }}
                                         </small>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="col-12">
-                    <article class="card admin-panel shadow-sm">
-                        <div class="card-body p-4">
-                            <h5 class="panel-title">{{ $t('admin.global.ldap.header') }}</h5>
-
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-4">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="ldap-enable"
-                                            v-model="parameter.ldap">
-                                        <label class="form-check-label" for="ldap-enable">{{
-                                            $t('admin.global.ldap.enable') }}</label>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="ldap-ssl"
-                                            v-model="parameter.ldap_ssl">
-                                        <label class="form-check-label" for="ldap-ssl">SSL (LDAPS)</label>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="ldap-skip-verify"
-                                            v-model="parameter.ldap_skip_verify">
-                                        <label class="form-check-label" for="ldap-skip-verify">{{
-                                            $t('admin.global.ldap.skipverify') }}</label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row g-3">
-                                <div class="col-md-3">
-                                    <label class="form-label">{{ $t('admin.global.ldap.server') }}</label>
-                                    <input type="text" class="form-control" v-model="parameter.ldap_host"
-                                        :disabled="!isLdapEnabled">
-                                </div>
-                                <div class="col-md-2">
-                                    <label class="form-label">{{ $t('admin.global.ldap.port') }}</label>
-                                    <input type="number" class="form-control" placeholder="389 / 636" min="0"
-                                        v-model="parameter.ldap_port" :disabled="!isLdapEnabled">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label">{{ $t('admin.global.ldap.basedn') }}</label>
-                                    <input type="text" class="form-control" v-model="parameter.ldap_base_dn"
-                                        :disabled="!isLdapEnabled">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">{{ $t('admin.global.ldap.login') }}</label>
-                                    <input type="text" class="form-control" placeholder="uid, samaccountname, mail, ..."
-                                        v-model="parameter.ldap_filter" :disabled="!isLdapEnabled">
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">{{ $t('admin.global.ldap.user') }}</label>
-                                    <input type="text" class="form-control" v-model="parameter.ldap_user"
-                                        :disabled="!isLdapEnabled">
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">{{ $t('admin.global.ldap.password') }}</label>
-                                    <input type="password" class="form-control" v-model="parameter.ldap_password"
-                                        :disabled="!isLdapEnabled">
                                 </div>
                             </div>
                         </div>

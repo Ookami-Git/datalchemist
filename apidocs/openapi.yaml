@@ -1,0 +1,1859 @@
+openapi: 3.1.0
+info:
+  title: Datalchemist API
+  version: "1"
+  description: |
+    API REST de Datalchemist : sources de données, objets (template Nunjucks + JavaScript),
+    vues (grille GridStack), et administration de l'instance.
+
+    ## Authentification
+
+    - **Jeton API** (recommandé pour les scripts et les IA) : créez-le dans *Mon compte → Tokens API*,
+      puis envoyez `Authorization: Bearer dla_…`. Il agit avec les droits de son propriétaire,
+      évalués à chaque requête. Un jeton de portée `read` n'accepte que `GET`/`HEAD` (sinon
+      `403 token_read_only`).
+    - **Session** : le cookie `token` posé par `POST /api/auth/login` (c'est ce qu'utilise l'interface
+      et cette page de documentation).
+
+    ## Droits
+
+    Chaque opération porte l'extension `x-access` :
+
+    | Valeur | Qui |
+    | --- | --- |
+    | `public` | sans authentification |
+    | `user` | tout utilisateur authentifié |
+    | `acl` | administrateur, ou utilisateur d'un groupe autorisé si la vue est protégée |
+    | `admin` | administrateur (membre du groupe 1) |
+
+    `x-session-only: true` : refusé à un jeton API (`403 session_required`), réservé à une session
+    ouverte dans l'interface.
+
+    ## Champs JSON stockés en texte
+
+    `Source.json`, `Source.parameters`, `Item.parameters` et `View.parameters` sont des **chaînes**
+    contenant du JSON : il faut les sérialiser (`JSON.stringify`) avant envoi.
+
+    ## Pour les assistants IA
+
+    Un serveur MCP est disponible sur `/mcp` (transport Streamable HTTP, même jeton API en Bearer).
+    Il expose les mêmes opérations sous forme d'outils (`list_sources`, `save_item`, `get_view_data`…).
+
+    Avant de créer ou modifier du contenu, lisez le guide `GET /api/guide` (Markdown) : forme des
+    sources, des objets et des vues, templating, secrets, vérifications.
+servers:
+  - url: /
+    description: Cette instance
+
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+
+tags:
+  - name: Authentification
+  - name: Installation
+  - name: Mon compte
+  - name: Tokens API
+  - name: Vues
+  - name: Données
+  - name: Sources
+  - name: Objets
+  - name: Paramètres
+  - name: Utilisateurs
+  - name: Groupes
+  - name: Rôles
+  - name: ACL
+  - name: Secrets
+  - name: Export / import
+  - name: Connecteur Git
+  - name: Connecteur GitLab
+  - name: Connecteur LDAP
+  - name: Documentation
+
+paths:
+  # ---------------------------------------------------------------- Public
+  /api/parameters:
+    get:
+      tags: [Paramètres]
+      summary: Paramètres d'affichage
+      description: |
+        Sans authentification : nom, couleurs, langue, vue par défaut. Pour un utilisateur : en plus
+        le menu, et sa langue/son thème. Pour un administrateur : tous les paramètres, plus
+        `enableSecret`. Toujours : `gitlab_login`, `release`, `isAdmin`, `auth`.
+      operationId: getParameters
+      x-access: public
+      security: [{}, bearerAuth: [], cookieAuth: []]
+      responses:
+        "200":
+          description: Paramètres
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  /api/setup:
+    get:
+      tags: [Installation]
+      summary: Installation requise ?
+      description: "`required` vaut `true` tant qu'aucun utilisateur n'existe."
+      operationId: getSetupStatus
+      x-access: public
+      security: [{}]
+      responses:
+        "200":
+          description: État
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { required: { type: boolean } }
+    post:
+      tags: [Installation]
+      summary: Créer le premier administrateur
+      description: Refusé dès qu'un utilisateur existe.
+      operationId: setupAdmin
+      x-access: public
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/auth/login:
+    post:
+      tags: [Authentification]
+      summary: Connexion (compte local ou LDAP)
+      description: Pose le cookie de session `token` et renvoie le même JWT.
+      operationId: login
+      x-access: public
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200":
+          description: Session ouverte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { token: { type: string, description: JWT de session } }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/auth/gitlab:
+    get:
+      tags: [Authentification]
+      summary: Connexion GitLab (redirection)
+      description: Redirige le navigateur vers GitLab. À ouvrir dans un navigateur, pas depuis un script.
+      operationId: gitlabLogin
+      x-access: public
+      security: [{}]
+      responses:
+        "302": { description: Redirection vers GitLab }
+
+  /api/auth/gitlab/callback:
+    get:
+      tags: [Authentification]
+      summary: Retour de GitLab
+      description: Appelé par GitLab après autorisation ; ouvre la session et redirige vers l'application.
+      operationId: gitlabCallback
+      x-access: public
+      security: [{}]
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "302": { description: Redirection vers l'application }
+
+  /api/auth/logout:
+    get:
+      tags: [Authentification]
+      summary: Déconnexion
+      description: Supprime le cookie de session.
+      operationId: logout
+      x-access: public
+      security: [{}]
+      responses:
+        "200":
+          description: Cookie supprimé
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /api/auth/status:
+    get:
+      tags: [Authentification]
+      summary: Session valide ?
+      description: Prolonge aussi la durée du cookie de session.
+      operationId: authStatus
+      x-access: public
+      responses:
+        "200":
+          description: Authentifié
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { authenticated: { type: boolean } }
+        "401": { description: Non authentifié }
+
+  /api/webhook/git:
+    post:
+      tags: [Connecteur Git]
+      summary: Webhook GitLab / GitHub
+      description: |
+        Réveille la synchronisation Git. Authentifié par le secret du webhook (`X-Gitlab-Token` ou
+        `X-Hub-Signature-256`), pas par session.
+      operationId: gitWebhook
+      x-access: public
+      security: [{}]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "202": { description: Synchronisation programmée }
+        "401": { description: Signature invalide }
+
+  # ---------------------------------------------------------------- Vues (ACL)
+  /api/view/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    get:
+      tags: [Vues]
+      summary: Lire une vue
+      operationId: getView
+      x-access: acl
+      responses:
+        "200":
+          description: Vue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/View" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Vues]
+      summary: Supprimer une vue
+      operationId: deleteView
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  /api/view/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    get:
+      tags: [Vues]
+      summary: Objets placés dans une vue
+      description: Objet indexé par `i<id de l'objet>`.
+      operationId: getViewItems
+      x-access: acl
+      responses:
+        "200":
+          description: Objets
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: "#/components/schemas/Item" }
+
+  /api/data/view/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Données d'une vue
+      description: Charge toutes les sources des objets de la vue. Contexte `{sn, sid, get}`.
+      operationId: getViewData
+      x-access: acl
+      responses:
+        "200": { $ref: "#/components/responses/Data" }
+
+  /api/data/view/{id}/stream:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Données d'une vue en flux (SSE)
+      description: |
+        Événements Server-Sent Events : `plan` (sources attendues et `get`), `source` (`{name, id, value}`
+        dès qu'une source est chargée), `progress`, puis `complete` ou `failure`.
+      operationId: streamViewData
+      x-access: acl
+      responses:
+        "200":
+          description: Flux SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  # ---------------------------------------------------------------- Mon compte
+  /api/user:
+    get:
+      tags: [Mon compte]
+      summary: Utilisateur courant
+      operationId: getCurrentUser
+      x-access: user
+      responses:
+        "200":
+          description: Utilisateur (sans mot de passe)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+    put:
+      tags: [Mon compte]
+      summary: Préférences de l'utilisateur courant
+      description: Seules la langue et le thème sont modifiables ici.
+      operationId: updateCurrentUser
+      x-access: user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lang: { type: string, examples: [default, fr, en] }
+                theme: { type: string, enum: [default, light, dark] }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+    post:
+      tags: [Utilisateurs]
+      summary: Créer un utilisateur
+      description: Le mot de passe n'est utilisé que pour un compte `local`.
+      operationId: createUser
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserInput" }
+      responses:
+        "200":
+          description: Identifiant créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: integer } }
+
+  /api/user/password:
+    post:
+      tags: [Mon compte]
+      summary: Changer son mot de passe
+      description: Comptes locaux uniquement. Codes d'erreur dans `code`.
+      operationId: changePassword
+      x-access: user
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "400":
+          description: "`invalid_current_password`, `password_unchanged`, `weak_password`, `invalid_payload`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`not_local` (compte LDAP/GitLab) ou `session_required`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/auth/isadmin:
+    get:
+      tags: [Mon compte]
+      summary: L'utilisateur courant est-il administrateur ?
+      operationId: isAdmin
+      x-access: user
+      responses:
+        "200":
+          description: Réponse
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { admin: { type: boolean } }
+
+  # ---------------------------------------------------------------- Tokens API
+  /api/user/tokens:
+    get:
+      tags: [Tokens API]
+      summary: Mes jetons API
+      description: Le secret n'est jamais renvoyé, seulement son préfixe.
+      operationId: listMyApiTokens
+      x-access: user
+      x-session-only: true
+      responses:
+        "200":
+          description: Jetons, les plus récents d'abord
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ApiToken" }
+    post:
+      tags: [Tokens API]
+      summary: Créer un jeton API
+      description: Le jeton en clair (`token`) n'est renvoyé **qu'ici** ; seule son empreinte est stockée.
+      operationId: createApiToken
+      x-access: user
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenInput" }
+      responses:
+        "201":
+          description: Jeton créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string, examples: ["dla_3q2…"] }
+                  api_token: { $ref: "#/components/schemas/ApiToken" }
+        "400":
+          description: "`invalid_name`, `invalid_scope`, `invalid_expiration`, `invalid_payload`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/user/tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      tags: [Tokens API]
+      summary: Révoquer un de mes jetons
+      operationId: revokeMyApiToken
+      x-access: user
+      x-session-only: true
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/tokens:
+    get:
+      tags: [Tokens API]
+      summary: Jetons de tous les utilisateurs
+      operationId: listAllApiTokens
+      x-access: admin
+      x-session-only: true
+      responses:
+        "200":
+          description: Jetons avec le nom de leur propriétaire
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/ApiToken"
+                    - type: object
+                      properties: { user_name: { type: string } }
+
+  /api/tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      tags: [Tokens API]
+      summary: Révoquer n'importe quel jeton
+      operationId: revokeApiToken
+      x-access: admin
+      x-session-only: true
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------------------------------------------------------- Documentation
+  /api/openapi.yaml:
+    get:
+      tags: [Documentation]
+      summary: Cette spécification OpenAPI
+      operationId: getOpenApi
+      x-access: user
+      responses:
+        "200":
+          description: Spécification OpenAPI 3.1
+          content:
+            application/yaml:
+              schema: { type: string }
+  /api/guide:
+    get:
+      tags: [Documentation]
+      summary: Guide d'écriture du contenu
+      description: |
+        Guide Markdown pour les scripts et les assistants IA : comment écrire des sources,
+        des objets et des vues, avec la correspondance entre l'API et les outils MCP.
+        À lire avant de créer ou modifier du contenu.
+      operationId: getGuide
+      x-access: user
+      responses:
+        "200":
+          description: Guide au format Markdown
+          content:
+            text/markdown:
+              schema: { type: string }
+
+  # ---------------------------------------------------------------- Données (admin)
+  /api/data/item/{itemid}:
+    parameters:
+      - { name: itemid, in: path, required: true, schema: { type: integer } }
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Données d'un objet
+      description: Exactement le contexte reçu par le template de l'objet (`sn`, `sid`, `get`).
+      operationId: getItemData
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Data" }
+
+  /api/data/item/{itemid}/stream:
+    parameters:
+      - { name: itemid, in: path, required: true, schema: { type: integer } }
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Données d'un objet en flux (SSE)
+      description: Mêmes événements que `/api/data/view/{id}/stream`.
+      operationId: streamItemData
+      x-access: admin
+      responses:
+        "200":
+          description: Flux SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  /api/data/source/{sourceid}:
+    parameters:
+      - { name: sourceid, in: path, required: true, schema: { type: integer } }
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Valeur d'une source
+      operationId: getSourceData
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Data" }
+
+  /api/data/source/{sourceid}/debug:
+    parameters:
+      - { name: sourceid, in: path, required: true, schema: { type: integer } }
+      - $ref: "#/components/parameters/GetVariables"
+    get:
+      tags: [Données]
+      summary: Valeur d'une source et diagnostic
+      description: 'Premier réflexe de diagnostic : statut, durée et raison d''échec de chaque source chargée.'
+      operationId: debugSourceData
+      x-access: admin
+      responses:
+        "200":
+          description: Valeur et diagnostic
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  value: {}
+                  sources:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+
+  # ---------------------------------------------------------------- Sources
+  /api/sources:
+    get:
+      tags: [Sources]
+      summary: Lister les sources
+      operationId: listSources
+      x-access: admin
+      parameters:
+        - name: full
+          in: query
+          description: "`true` pour inclure la définition complète"
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Source" }
+
+  /api/source:
+    post:
+      tags: [Sources]
+      summary: Créer ou remplacer une source
+      description: |
+        Sans `id` : création. Avec `id` : **remplace** toute la source (les champs absents sont vidés).
+        Répond l'identifiant ; `0` signale un échec (nom déjà pris notamment).
+      operationId: saveSource
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Source" }
+            example:
+              name: jours_feries
+              json: '{"src":"url","type":"json","path":"https://calendrier.api.gouv.fr/jours-feries/metropole.json","loop":"","query":"","parameters":{"url":{"method":"GET","headers":[],"data":""}}}'
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+
+  /api/source/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    get:
+      tags: [Sources]
+      summary: Lire une source
+      description: Une source introuvable répond 500.
+      operationId: getSource
+      x-access: admin
+      responses:
+        "200":
+          description: Source
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+    delete:
+      tags: [Sources]
+      summary: Supprimer une source
+      operationId: deleteSource
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  /api/source/{id}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    post:
+      tags: [Sources]
+      summary: Dupliquer une source
+      operationId: duplicateSource
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/Duplicate" }
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+        "409": { description: Nom déjà utilisé }
+
+  /api/source/sources/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Sources]
+      summary: Dépendances d'une source
+      description: Sources listées dans `requires` ; seules celles-ci sont visibles dans ses templates.
+      operationId: listSourceRequires
+      x-access: admin
+      responses:
+        "200":
+          description: Sources requises
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Source" }
+
+  /api/source/require:
+    post:
+      tags: [Sources]
+      summary: Ajouter une dépendance à une source
+      operationId: addSourceRequire
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_id, required_source_id]
+              properties:
+                source_id: { type: integer }
+                required_source_id: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  /api/source/{id}/require/{sid}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { name: sid, in: path, required: true, description: Source requise, schema: { type: integer } }
+    delete:
+      tags: [Sources]
+      summary: Retirer une dépendance
+      operationId: deleteSourceRequire
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  # ---------------------------------------------------------------- Objets
+  /api/items:
+    get:
+      tags: [Objets]
+      summary: Lister les objets
+      operationId: listItems
+      x-access: admin
+      parameters:
+        - name: full
+          in: query
+          description: "`true` pour inclure template et JavaScript"
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Objets
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Item" }
+
+  /api/item:
+    post:
+      tags: [Objets]
+      summary: Créer ou remplacer un objet
+      description: |
+        Sans `id` : création. Avec `id` : **remplace** tout l'objet. Répond l'identifiant ; `0` signale
+        un échec. Les sources utilisées se lient à part (`POST /api/item/require`).
+      operationId: saveItem
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Item" }
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+
+  /api/item/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    get:
+      tags: [Objets]
+      summary: Lire un objet
+      description: Un objet introuvable répond 500.
+      operationId: getItem
+      x-access: admin
+      responses:
+        "200":
+          description: Objet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+    delete:
+      tags: [Objets]
+      summary: Supprimer un objet
+      operationId: deleteItem
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  /api/item/{id}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    post:
+      tags: [Objets]
+      summary: Dupliquer un objet
+      operationId: duplicateItem
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/Duplicate" }
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+        "409": { description: Nom déjà utilisé }
+
+  /api/item/sources/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Objets]
+      summary: Sources utilisées par un objet
+      operationId: listItemSources
+      x-access: admin
+      responses:
+        "200":
+          description: Sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Source" }
+
+  /api/item/require:
+    post:
+      tags: [Objets]
+      summary: Lier une source à un objet
+      operationId: addItemSource
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, source_id]
+              properties:
+                item_id: { type: integer }
+                source_id: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  /api/item/{id}/require/{sid}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { name: sid, in: path, required: true, description: Source à délier, schema: { type: integer } }
+    delete:
+      tags: [Objets]
+      summary: Délier une source d'un objet
+      operationId: deleteItemSource
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  # ---------------------------------------------------------------- Vues (admin)
+  /api/views:
+    get:
+      tags: [Vues]
+      summary: Lister les vues
+      operationId: listViews
+      x-access: admin
+      responses:
+        "200":
+          description: Vues
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/View" }
+
+  /api/view:
+    post:
+      tags: [Vues]
+      summary: Créer ou remplacer une vue
+      description: 'Sans `id` : création. Avec `id` : **remplace** toute la vue. Répond l''identifiant ; `0` signale un échec.'
+      operationId: saveView
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/View" }
+            example:
+              name: feries
+              protected: false
+              parameters: '{"version":2,"float":false,"items":[{"x":0,"y":0,"w":12,"h":6,"id":"w_0","title":"Jours fériés","itemid":30,"autoResize":true}]}'
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+
+  /api/view/{id}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    post:
+      tags: [Vues]
+      summary: Dupliquer une vue
+      operationId: duplicateView
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/Duplicate" }
+      responses:
+        "200": { $ref: "#/components/responses/SavedId" }
+        "409": { description: Nom déjà utilisé }
+
+  # ---------------------------------------------------------------- Paramètres (admin)
+  /api/parameters/admin:
+    get:
+      tags: [Paramètres]
+      summary: Tous les paramètres de l'instance
+      operationId: getAdminParameters
+      x-access: admin
+      responses:
+        "200":
+          description: Paramètres, par nom
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: { type: string } }
+
+  /api/parameter/{id}:
+    parameters:
+      - { name: id, in: path, required: true, description: Nom du paramètre, schema: { type: string } }
+    put:
+      tags: [Paramètres]
+      summary: Modifier un paramètre
+      description: "`Name` doit être égal au nom dans le chemin, sinon rien n'est modifié."
+      operationId: updateParameter
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Name: { type: string }
+                Value: { type: string }
+      responses:
+        "200":
+          description: Paramètre reçu
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  # ---------------------------------------------------------------- Utilisateurs (admin)
+  /api/users:
+    get:
+      tags: [Utilisateurs]
+      summary: Lister les utilisateurs
+      operationId: listUsers
+      x-access: admin
+      responses:
+        "200":
+          description: Utilisateurs indexés par identifiant (sans mot de passe)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: "#/components/schemas/User" }
+
+  /api/user/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: "En lecture (`GET`), c'est le **nom** de l'utilisateur ; ailleurs son identifiant numérique."
+        schema: { type: string }
+    get:
+      tags: [Utilisateurs]
+      summary: Lire un utilisateur (par nom)
+      operationId: getUser
+      x-access: admin
+      responses:
+        "200":
+          description: Utilisateur
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+    put:
+      tags: [Utilisateurs]
+      summary: Modifier un utilisateur
+      description: Peut renommer, changer le type et réinitialiser le mot de passe (vide = inchangé).
+      operationId: updateUser
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserInput" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Utilisateurs]
+      summary: Supprimer un utilisateur
+      description: Supprime aussi ses rôles et révoque ses jetons API.
+      operationId: deleteUser
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  # ---------------------------------------------------------------- Groupes
+  /api/groups:
+    get:
+      tags: [Groupes]
+      summary: Lister les groupes
+      description: Le groupe 1 est celui des administrateurs.
+      operationId: listGroups
+      x-access: admin
+      responses:
+        "200":
+          description: Groupes indexés par identifiant
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: "#/components/schemas/Group" }
+
+  /api/group:
+    post:
+      tags: [Groupes]
+      summary: Créer un groupe
+      operationId: createGroup
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Group" }
+      responses:
+        "200":
+          description: Identifiant créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: integer } }
+
+  /api/group/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Groupes]
+      summary: Modifier un groupe
+      description: "`id` du corps doit être égal à celui du chemin."
+      operationId: updateGroup
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Group" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [Groupes]
+      summary: Supprimer un groupe
+      operationId: deleteGroup
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  /api/group/links:
+    get:
+      tags: [Groupes]
+      summary: Tous les liens vers des groupes externes
+      operationId: listAllGroupLinks
+      x-access: admin
+      parameters:
+        - $ref: "#/components/parameters/Connector"
+      responses:
+        "200":
+          description: Liens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GroupLink" }
+
+  /api/group/{id}/links:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - $ref: "#/components/parameters/Connector"
+    get:
+      tags: [Groupes]
+      summary: Groupes externes liés à un groupe
+      operationId: listGroupLinks
+      x-access: admin
+      responses:
+        "200":
+          description: Liens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GroupLink" }
+    post:
+      tags: [Groupes]
+      summary: Lier un groupe externe (GitLab)
+      description: Par identifiant numérique ou par chemin complet du groupe GitLab.
+      operationId: addGroupLink
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                external_id: { type: string }
+                external_path: { type: string, examples: [mon-org/equipe] }
+      responses:
+        "200":
+          description: Lien créé
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupLink" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/group/{id}/links/{lid}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { name: lid, in: path, required: true, schema: { type: integer } }
+      - $ref: "#/components/parameters/Connector"
+    delete:
+      tags: [Groupes]
+      summary: Retirer un lien
+      operationId: deleteGroupLink
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/StatusOK" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------------------------------------------------------- Rôles
+  /api/roles/users:
+    get:
+      tags: [Rôles]
+      summary: Groupes de chaque utilisateur
+      operationId: rolesByUsers
+      x-access: admin
+      responses:
+        "200":
+          description: "`{ \"<uid>\": [gid, …] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { type: array, items: { type: integer } }
+
+  /api/roles/groups:
+    get:
+      tags: [Rôles]
+      summary: Utilisateurs de chaque groupe
+      operationId: rolesByGroups
+      x-access: admin
+      responses:
+        "200":
+          description: "`{ \"<gid>\": [uid, …] }`"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { type: array, items: { type: integer } }
+
+  /api/roles:
+    post:
+      tags: [Rôles]
+      summary: Ajouter un utilisateur à un groupe
+      operationId: addRole
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user, group]
+              properties:
+                user: { type: integer }
+                group: { type: integer, description: "1 = administrateurs" }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  /api/roles/user/{uid}/group/{gid}:
+    parameters:
+      - { name: uid, in: path, required: true, schema: { type: integer } }
+      - { name: gid, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Rôles]
+      summary: Retirer un utilisateur d'un groupe
+      operationId: deleteRole
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  # ---------------------------------------------------------------- ACL
+  /api/acl:
+    get:
+      tags: [ACL]
+      summary: Groupes autorisés par vue
+      operationId: listAcl
+      x-access: admin
+      responses:
+        "200":
+          description: "`{ \"views\": { \"<vid>\": { \"allow_gid\": [gid, …] } } }`"
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      tags: [ACL]
+      summary: Autoriser un groupe sur une vue protégée
+      operationId: addAcl
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [view, gid]
+              properties:
+                view: { type: integer }
+                gid: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  /api/acl/view/{vid}/group/{gid}:
+    parameters:
+      - { name: vid, in: path, required: true, schema: { type: integer } }
+      - { name: gid, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [ACL]
+      summary: Retirer l'accès d'un groupe à une vue
+      operationId: deleteAcl
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  # ---------------------------------------------------------------- Secrets
+  /api/secrets:
+    get:
+      tags: [Secrets]
+      summary: Lister les secrets
+      description: Seuls l'identifiant et le nom sont renvoyés, jamais la valeur.
+      operationId: listSecrets
+      x-access: admin
+      responses:
+        "200":
+          description: Secrets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+
+  /api/secret:
+    post:
+      tags: [Secrets]
+      summary: Créer un secret
+      description: |
+        Chiffré avec la clé de l'instance (`--secretkey`). S'utilise dans une source par
+        `{{ secret.<nom> | secret }}`.
+      operationId: createSecret
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/Secret" }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+
+  /api/secret/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Secrets]
+      summary: Modifier un secret
+      operationId: updateSecret
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/Secret" }
+      responses:
+        "200": { $ref: "#/components/responses/Empty" }
+    delete:
+      tags: [Secrets]
+      summary: Supprimer un secret
+      operationId: deleteSecret
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/DeletedCount" }
+
+  # ---------------------------------------------------------------- Export / import
+  /api/export/resolve:
+    post:
+      tags: [Export / import]
+      summary: Dépendances d'une sélection
+      description: Calcule les éléments entraînés par la sélection, sans rien produire.
+      operationId: resolveExport
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Selection" }
+      responses:
+        "200":
+          description: Résolution
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requirements: { type: array, items: { type: object, additionalProperties: true } }
+                  warnings: { type: array, items: { type: string } }
+
+  /api/export:
+    post:
+      tags: [Export / import]
+      summary: Exporter une archive
+      description: |
+        Archive zip contenant exactement la sélection. La passphrase n'est requise que pour exporter
+        des secrets. L'en-tête `X-Export-Warnings` donne le nombre d'avertissements.
+      operationId: exportBundle
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                selection: { $ref: "#/components/schemas/Selection" }
+                passphrase: { type: string, format: password }
+      responses:
+        "200":
+          description: Archive
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`passphrase_required`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/import/preview:
+    post:
+      tags: [Export / import]
+      summary: Prévisualiser un import
+      description: Compare l'archive à la base sans rien écrire.
+      operationId: previewImport
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: Archive zip (32 Mo maximum) }
+      responses:
+        "200":
+          description: Prévisualisation
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          description: "`unreadable_archive`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/import/apply:
+    post:
+      tags: [Export / import]
+      summary: Appliquer un import
+      operationId: applyImport
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, decisions]
+              properties:
+                file: { type: string, format: binary }
+                decisions:
+                  type: string
+                  description: |
+                    Tableau JSON sérialisé : `[{"type":"source","name":"…","action":"create|update|skip","as":"nouveau_nom"}]`
+                passphrase: { type: string, format: password }
+      responses:
+        "200":
+          description: Rapport d'import
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400":
+          description: "`wrong_passphrase`, `passphrase_required`, `unreadable_archive`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`import_rejected` (nom déjà pris…)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  # ---------------------------------------------------------------- Connecteur Git
+  /api/connector/git:
+    get:
+      tags: [Connecteur Git]
+      summary: Configuration et état
+      operationId: getGitConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/ConnectorSettings" }
+    put:
+      tags: [Connecteur Git]
+      summary: Enregistrer la configuration
+      operationId: saveGitConnector
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/GitConnector" }
+      responses:
+        "200": { $ref: "#/components/responses/ConnectorSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/connector/git/status:
+    get:
+      tags: [Connecteur Git]
+      summary: État de la synchronisation
+      description: "`last_pulled`, `conflicts`, `warnings`…"
+      operationId: getGitConnectorStatus
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+
+  /api/connector/git/test:
+    post:
+      tags: [Connecteur Git]
+      summary: Tester l'accès au dépôt
+      description: 'Sans enregistrer. Une erreur d''accès répond 200 avec `reachable: false`.'
+      operationId: testGitConnector
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/GitConnector" }
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+
+  /api/connector/git/enable:
+    post:
+      tags: [Connecteur Git]
+      summary: Activer la synchronisation
+      description: |
+        Exécute le premier cycle. `direction` (facultatif) : `local` (le serveur fait autorité),
+        `remote` (le dépôt fait autorité), vide pour la comparaison à trois.
+      operationId: enableGitConnector
+      x-access: admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                direction: { type: string, enum: ["", local, remote] }
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/connector/git/disable:
+    post:
+      tags: [Connecteur Git]
+      summary: Désactiver la synchronisation
+      operationId: disableGitConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+
+  /api/connector/git/sync:
+    post:
+      tags: [Connecteur Git]
+      summary: Lancer un cycle immédiatement
+      operationId: syncGitConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/connector/git/conflict/{kind}/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ConflictKind"
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Connecteur Git]
+      summary: Les deux versions d'une entité en conflit
+      operationId: getGitConflict
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/connector/git/conflict/{kind}/{id}/resolve:
+    parameters:
+      - $ref: "#/components/parameters/ConflictKind"
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Connecteur Git]
+      summary: Trancher un conflit
+      operationId: resolveGitConflict
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keep]
+              properties:
+                keep: { type: string, enum: [local, remote] }
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------------------------------------------------------- Connecteur GitLab
+  /api/connector/gitlab:
+    get:
+      tags: [Connecteur GitLab]
+      summary: Configuration et état
+      operationId: getGitlabConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/ConnectorSettings" }
+    put:
+      tags: [Connecteur GitLab]
+      summary: Enregistrer la configuration
+      operationId: saveGitlabConnector
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/GitlabConnector" }
+      responses:
+        "200": { $ref: "#/components/responses/ConnectorSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/connector/gitlab/test:
+    post:
+      tags: [Connecteur GitLab]
+      summary: Tester l'instance GitLab
+      description: 'Vérifie qu''elle répond et parle OpenID Connect. Une erreur répond 200 avec `reachable: false`.'
+      operationId: testGitlabConnector
+      x-access: admin
+      requestBody: { $ref: "#/components/requestBodies/GitlabConnector" }
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+
+  /api/connector/gitlab/enable:
+    post:
+      tags: [Connecteur GitLab]
+      summary: Activer la connexion GitLab
+      operationId: enableGitlabConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/connector/gitlab/disable:
+    post:
+      tags: [Connecteur GitLab]
+      summary: Désactiver la connexion GitLab
+      operationId: disableGitlabConnector
+      x-access: admin
+      responses:
+        "200": { $ref: "#/components/responses/AnyObject" }
+
+  # ---------------------------------------------------------------- Connecteur LDAP (admin)
+  /api/connector/ldap/test:
+    post:
+      tags: [Connecteur LDAP]
+      summary: Tester l'annuaire LDAP
+      description: |
+        Éprouve la configuration envoyée sans rien enregistrer : connexion, compte de recherche,
+        puis présence de la base DN. Un échec répond 200 avec `reachable: false` (annuaire
+        injoignable ou compte refusé) ou `base_dn_found: false`, et sa raison dans `error`.
+        La configuration elle-même s'enregistre par les paramètres `ldap_*` (`PUT /api/parameter/{id}`).
+      operationId: testLdapConnector
+      x-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host: { type: string, examples: ["ldap.example.com"] }
+                port: { type: [string, integer], description: "Vide : 389, ou 636 en SSL.", examples: ["389"] }
+                ssl: { type: boolean }
+                skip_verify: { type: boolean }
+                base_dn: { type: string, examples: ["dc=example,dc=com"] }
+                filter: { type: string, examples: ["uid"] }
+                user: { type: string, description: "Compte de recherche. Vide : recherche anonyme." }
+                password: { type: string }
+      responses:
+        "200":
+          description: Résultat du test
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reachable: { type: boolean }
+                  address: { type: string, examples: ["ldap://ldap.example.com:389"] }
+                  anonymous: { type: boolean }
+                  base_dn_found: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Jeton API `dla_…` (Mon compte → Tokens API), ou JWT de session."
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: token
+      description: Session de l'interface web.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Ref:
+      name: id
+      in: path
+      required: true
+      description: Identifiant numérique ou nom
+      schema: { type: string }
+    GetVariables:
+      name: params
+      in: query
+      required: false
+      description: |
+        Paramètres d'URL de la vue, transmis aux templates comme `get.<nom>` (toujours des tableaux).
+        Exemple : `?client=acme` donne `get.client[0] == "acme"`.
+      style: form
+      explode: true
+      schema:
+        type: object
+        additionalProperties: { type: string }
+    Connector:
+      name: connector
+      in: query
+      required: false
+      schema: { type: string, default: gitlab, enum: [gitlab] }
+    ConflictKind:
+      name: kind
+      in: path
+      required: true
+      schema: { type: string, enum: [source, item, view, secret] }
+
+  requestBodies:
+    Duplicate:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              name: { type: string, description: "Nom de la copie ; vide : nom_1, nom_2…" }
+    Secret:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, secret]
+            properties:
+              name: { type: string }
+              secret: { type: string, format: password }
+    GitConnector:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              config:
+                type: object
+                properties:
+                  url: { type: string }
+                  branch: { type: string, default: main }
+                  directory: { type: string }
+                  provider: { type: string, examples: [gitlab, github] }
+                  username: { type: string }
+                  author_name: { type: string }
+                  author_email: { type: string }
+                  poll_interval: { type: integer, description: Secondes (10 minimum) }
+              credentials:
+                type: object
+                description: "Champ absent = inchangé, chaîne vide = effacé."
+                properties:
+                  token: { type: string, format: password }
+                  passphrase: { type: string, format: password }
+                  webhook_secret: { type: string, format: password }
+    GitlabConnector:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              config:
+                type: object
+                properties:
+                  url: { type: string, examples: ["https://gitlab.com"] }
+                  client_id: { type: string }
+                  redirect_url: { type: string }
+                  use_api: { type: boolean }
+                  min_access_level: { type: integer, enum: [0, 5, 10, 15, 20, 25, 30, 40, 50] }
+              credentials:
+                type: object
+                description: "Champ absent = inchangé, chaîne vide = effacé."
+                properties:
+                  client_secret: { type: string, format: password }
+
+  responses:
+    StatusOK:
+      description: Succès
+      content:
+        application/json:
+          schema:
+            type: object
+            properties: { status: { type: string, const: OK } }
+    Empty:
+      description: Succès (corps vide)
+    SavedId:
+      description: Identifiant de l'entité ; `0` en cas d'échec
+      content:
+        application/json:
+          schema: { type: integer }
+    DeletedCount:
+      description: Nombre de lignes supprimées
+      content:
+        application/json:
+          schema: { type: integer }
+    Data:
+      description: "Contexte de rendu : `sn` (par nom de source), `sid` (par `s<id>`), `get`"
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              sn: { type: object, additionalProperties: true }
+              sid: { type: object, additionalProperties: true }
+              get: { type: object, additionalProperties: { type: array, items: { type: string } } }
+    AnyObject:
+      description: Réponse
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
+    ConnectorSettings:
+      description: Configuration publique et état
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              settings: { type: object, additionalProperties: true }
+              status: { type: object, additionalProperties: true }
+    Error:
+      description: Erreur
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "Droits insuffisants, ou jeton en lecture seule (`token_read_only`)"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        code: { type: string, description: "Code stable, à tester plutôt que le message" }
+    Credentials:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string, format: password }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type: { type: string, enum: [local, ldap, gitlab] }
+        lang: { type: string }
+        theme: { type: string }
+    UserInput:
+      type: object
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [local, ldap] }
+        password: { type: string, format: password }
+        lang: { type: string }
+        theme: { type: string }
+    Group:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+    GroupLink:
+      type: object
+      properties:
+        id: { type: integer }
+        connector: { type: string }
+        gid: { type: integer }
+        external_id: { type: string }
+        external_path: { type: string }
+    ApiToken:
+      type: object
+      properties:
+        id: { type: integer }
+        user: { type: integer }
+        name: { type: string }
+        prefix: { type: string, description: "Début du jeton, pour le reconnaître" }
+        scope: { type: string, enum: [read, write] }
+        expires_at: { type: [string, "null"], format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    ApiTokenInput:
+      type: object
+      required: [name, scope]
+      properties:
+        name: { type: string, maxLength: 100 }
+        scope: { type: string, enum: [read, write] }
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: Dans le futur ; `null` ou absent pour un jeton sans expiration.
+    Source:
+      type: object
+      properties:
+        id: { type: integer, description: Absent à la création }
+        name: { type: string, description: Unique }
+        parameters: { type: string }
+        json:
+          type: string
+          description: |
+            Définition sérialisée en JSON : `src` (url, file, database, text), `type` (json, yml, xml,
+            hcl, csv, text ; sqlite, postgres, mysql pour database), `path`, `query`, `loop`,
+            `parameters.url` (`method`, `headers` [{key, value}], `data`, `authentication`,
+            `skipverify`, `proxy`). Les chaînes sont des templates Gonja : `{{ sn.autre.champ }}`,
+            `{{ get.param[0] }}`, `{{ secret.nom | secret }}`.
+    Item:
+      type: object
+      properties:
+        id: { type: integer, description: Absent à la création }
+        name: { type: string, description: Unique }
+        parameters:
+          type: string
+          description: '`""` pour un objet écrit à la main ; `{"mode":"visual",…}` pour un template visuel.'
+        template: { type: string, description: "HTML + Nunjucks, contexte `sn`, `sid`, `get`" }
+        javascript: { type: string, description: Exécuté après le rendu du template }
+    View:
+      type: object
+      properties:
+        id: { type: integer, description: Absent à la création }
+        name: { type: string, description: Unique }
+        protected: { type: boolean, description: Réservée aux groupes autorisés par les ACL }
+        parameters:
+          type: string
+          description: |
+            Mise en page sérialisée en JSON, version 2 (GridStack, 12 colonnes) :
+            `{"version":2,"float":false,"items":[{"x","y","w","h","id","title","itemid","autoResize"}]}`.
+    Selection:
+      type: object
+      description: Noms des entités à exporter.
+      properties:
+        sources: { type: array, items: { type: string } }
+        items: { type: array, items: { type: string } }
+        views: { type: array, items: { type: string } }
+        secrets: { type: array, items: { type: string } }
