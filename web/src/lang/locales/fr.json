@@ -534,7 +534,6 @@
     "name": "Nom",
     "actions": "Actions",
     "subtitle": "Gérez les sources, objets, vues et secrets",
-    "total": "Entrées",
     "add": "Ajouter",
     "secrets": "Secrets",
     "source_hint": "Définit les connecteurs de données (API, fichiers, BDD)",
@@ -549,26 +548,17 @@
     },
     "view_hint": "Assemble les objets pour l'affichage final",
     "secrets_sources_hint": "Utilisés dans les templates de sources (backend)",
-    "modal_add_secret_title": "Ajouter un secret",
     "modal_add_secret_note": "Le secret est chiffré côté backend et utilisable dans les templates de sources.",
     "modal_add_secret_name_help": "Nom de référence utilisé dans vos templates de source",
-    "modal_add_secret_value_help": "Valeur sensible chiffrée en base",
-    "modal_add_generic_note": "Cet élément sera disponible dès l'enregistrement.",
     "modal_add_generic_name_help": "Utilisez un nom explicite et unique",
     "modal_edit_secret_title": "Modifier le secret",
-    "modal_edit_secret_note": "Les changements sont chiffrés côté backend.",
     "modal_edit_secret_name_help": "Nom de référence utilisé dans vos templates de source",
     "modal_edit_secret_value_help": "Nouvelle valeur chiffrée en base",
-    "modal_duplicate_subtitle": "Copie de l’élément et de ses liens",
     "modal_duplicate_note": "La copie reprend le contenu et les liens de l’original. Choisissez le nom de la copie.",
     "modal_duplicate_name_help": "Le nom doit être unique.",
     "duplicate_name_taken": "Le nom « {name} » est déjà utilisé.",
-    "modal_delete_subtitle": "Suppression définitive",
     "modal_delete_warning": "Cette action est irréversible.",
-    "modal_delete_type": "Élément",
     "secrets_edit_disabled": "Édition des secrets désactivée",
-    "secrets_state_enabled": "Secrets activés",
-    "secrets_state_disabled": "Secrets désactivés",
     "secret_value": "Valeur du secret",
     "bundle": {
       "back": "Retour",
@@ -646,7 +636,56 @@
     "sync": {
       "conflict": "En conflit avec le dépôt Git : à arbitrer dans Paramètres › Connecteurs",
       "conflicts": "{count} conflit(s) Git"
-    }
+    },
+    "search": "Rechercher par nom ou identifiant",
+    "new": {
+      "source": "Nouvelle source",
+      "item": "Nouvel objet",
+      "view": "Nouvelle vue",
+      "secret": "Nouveau secret"
+    },
+    "kinds": {
+      "source": "Source",
+      "item": "Objet",
+      "view": "Vue",
+      "secret": "Secret"
+    },
+    "columns": {
+      "detail": "Détail",
+      "type": "Type de source"
+    },
+    "source_types": {
+      "all": "Toutes",
+      "file": "Fichier",
+      "url": "URL",
+      "database": "Base de données",
+      "text": "Texte",
+      "execute": "Exécution",
+      "unknown": "Inconnu"
+    },
+    "source_details": {
+      "none": "Pas de configuration",
+      "invalid": "Configuration illisible",
+      "local": "Fichier local",
+      "external": "URL externe",
+      "static": "Statique"
+    },
+    "item_modes": {
+      "visual": "Visuel",
+      "free": "Libre",
+      "free_detail": "HTML / JS libre"
+    },
+    "view_items": "{count} objet(s)",
+    "empty": {
+      "source": "Ajoutez une source de données pour l'exploiter dans vos objets.",
+      "item": "Créez un objet pour mettre en forme les données d'une source.",
+      "view": "Créez une vue pour assembler vos objets.",
+      "secret": "Stockez ici vos clés d'API, mots de passe et jetons d'accès.",
+      "filtered": "Aucun élément ne correspond à la recherche ou au filtre.",
+      "reset": "Réinitialiser les filtres"
+    },
+    "secrets_disabled_help": "La création et la modification des secrets sont désactivées sur cette instance.",
+    "error_unknown": "Erreur inconnue"
   },
   "templateVariables": {
     "title": "Variables disponibles",

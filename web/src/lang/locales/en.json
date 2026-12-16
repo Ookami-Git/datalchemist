@@ -534,7 +534,6 @@
     "name": "Name",
     "actions": "Actions",
     "subtitle": "Manage sources, items, views, and secrets",
-    "total": "Entries",
     "add": "Add",
     "secrets": "Secrets",
     "source_hint": "Define data connectors (API, files, databases)",
@@ -549,26 +548,17 @@
     },
     "view_hint": "Assemble objects for final rendering",
     "secrets_sources_hint": "Used in source templates (backend)",
-    "modal_add_secret_title": "Add secret",
     "modal_add_secret_note": "The secret is encrypted on the backend and can be used in source templates.",
     "modal_add_secret_name_help": "Reference name used in your source templates",
-    "modal_add_secret_value_help": "Sensitive value encrypted in database",
-    "modal_add_generic_note": "This element will be available immediately after saving.",
     "modal_add_generic_name_help": "Use a clear and unique name",
     "modal_edit_secret_title": "Edit secret",
-    "modal_edit_secret_note": "Changes are encrypted on the backend.",
     "modal_edit_secret_name_help": "Reference name used in your source templates",
     "modal_edit_secret_value_help": "New value encrypted in database",
-    "modal_duplicate_subtitle": "Copy of the element and its links",
     "modal_duplicate_note": "The copy keeps the content and links of the original. Choose the name of the copy.",
     "modal_duplicate_name_help": "The name must be unique.",
     "duplicate_name_taken": "The name “{name}” is already used.",
-    "modal_delete_subtitle": "Permanent deletion",
     "modal_delete_warning": "This action cannot be undone.",
-    "modal_delete_type": "Element",
     "secrets_edit_disabled": "Secret editing is disabled",
-    "secrets_state_enabled": "Secrets enabled",
-    "secrets_state_disabled": "Secrets disabled",
     "secret_value": "Secret value",
     "bundle": {
       "back": "Back",
@@ -646,7 +636,56 @@
     "sync": {
       "conflict": "Conflicts with the Git repository: settle it in Settings › Connectors",
       "conflicts": "{count} Git conflict(s)"
-    }
+    },
+    "search": "Search by name or ID",
+    "new": {
+      "source": "New source",
+      "item": "New item",
+      "view": "New view",
+      "secret": "New secret"
+    },
+    "kinds": {
+      "source": "Source",
+      "item": "Item",
+      "view": "View",
+      "secret": "Secret"
+    },
+    "columns": {
+      "detail": "Details",
+      "type": "Source type"
+    },
+    "source_types": {
+      "all": "All",
+      "file": "File",
+      "url": "URL",
+      "database": "Database",
+      "text": "Text",
+      "execute": "Execution",
+      "unknown": "Unknown"
+    },
+    "source_details": {
+      "none": "No configuration",
+      "invalid": "Unreadable configuration",
+      "local": "Local file",
+      "external": "External URL",
+      "static": "Static"
+    },
+    "item_modes": {
+      "visual": "Visual",
+      "free": "Free",
+      "free_detail": "Free HTML / JS"
+    },
+    "view_items": "{count} item(s)",
+    "empty": {
+      "source": "Add a data source to use it in your items.",
+      "item": "Create an item to shape the data of a source.",
+      "view": "Create a view to assemble your items.",
+      "secret": "Store your API keys, passwords and access tokens here.",
+      "filtered": "Nothing matches the search or the filter.",
+      "reset": "Reset filters"
+    },
+    "secrets_disabled_help": "Creating and editing secrets is disabled on this instance.",
+    "error_unknown": "Unknown error"
   },
   "templateVariables": {
     "title": "Available variables",

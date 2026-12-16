@@ -2063,6 +2063,81 @@ textarea.adm-input {
   }
 }
 
+/* ---- Listes de contenu (accueil d'édition) ---- */
+
+/* Page sans panneau, sur toute la largeur utile. */
+.adm.is-single.is-wide {
+  max-width: 1720px;
+}
+
+/* Fin de barre d'outils : recherche puis action principale. */
+.adm-toolbar-end {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+/* Seconde ligne de filtres, sous la barre d'outils d'une carte. */
+.adm-subbar {
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.adm-filters.is-small button {
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.adm-tree-icon.is-small {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  font-size: 0.9rem;
+}
+
+/* Nom d'une ligne servant de lien vers son écran d'édition. */
+.adm-rowlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: rgb(var(--adm-c));
+    text-decoration: underline;
+  }
+}
+
+.adm-row-detail {
+  display: inline-block;
+  max-width: 22rem;
+  margin-left: 0.5rem;
+  overflow: hidden;
+  color: var(--adm-soft);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* Pastille servant de lien, option en bouton : même rendu que leurs versions statiques. */
+a.adm-pill {
+  text-decoration: none;
+}
+
+button.adm-option {
+  text-align: left;
+}
+
+.adm-banner .btn-close {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+}
+
 /* ---- Écrans étroits ---- */
 
 @media (max-width: 991.98px) {
