@@ -2,15 +2,24 @@
 import { computed, inject, onMounted, ref, watch } from "vue";
 import YAML from "yaml";
 import axios from "axios";
+import AdminPage from "./ui/AdminPage.vue";
+import AdminCard from "./ui/AdminCard.vue";
+import AdminIconPicker from "./ui/AdminIconPicker.vue";
+import { SECTIONS } from "./ui/sections.js";
+import { TONES } from "./ui/tones.js";
 
 const apiUrl = inject("apiUrl");
 const save = inject("save");
+const i18n = inject("i18n");
+
+const section = SECTIONS.navbar;
 const parameter = inject("parameters");
 const menuItems = ref([]);
 const views = ref([]);
 const loadError = ref("");
 const initialized = ref(false);
-
+// Menu tel qu'il est enregistré : sert à savoir s'il reste des modifications.
+const savedMenu = ref("");
 const selectedItem = ref(null);
 const selectedParentItem = ref(null);
 
@@ -19,6 +28,12 @@ save.value.safe();
 const resourceLinks = [
   { href: "https://icons.getbootstrap.com/", icon: "bi bi-bootstrap", labelKey: "admin.navbar.resources.bootstrapIcons" },
   { href: "https://fontawesome.com/search?o=r&m=free", icon: "fab fa-font-awesome", labelKey: "admin.navbar.resources.fontAwesome" },
+];
+
+const ENTRY_TYPES = [
+  { id: "link", icon: "bi bi-link-45deg" },
+  { id: "submenu", icon: "bi bi-diagram-2" },
+  { id: "divider", icon: "bi bi-hr" },
 ];
 
 function createItem() {
@@ -38,7 +53,56 @@ function cleanItem(item) {
   return clean;
 }
 
-const previewItems = computed(() => menuItems.value.map(cleanItem));
+
+// Une entrée est incomplète s'il lui manque son libellé ou, pour un lien, sa
+// destination.
+function isIncomplete(item) {
+  if (item.divider) return false;
+  if (!String(item.name || "").trim()) return true;
+  return !item.subitems && !String(item.link || "").trim();
+}
+
+const allEntries = computed(() => menuItems.value.flatMap((item) => [item, ...(item.subitems || [])]));
+const entryCount = computed(() => allEntries.value.filter((item) => !item.divider).length);
+const incompleteCount = computed(() => allEntries.value.filter(isIncomplete).length);
+const dirty = computed(() => initialized.value && serializeMenu() !== savedMenu.value);
+
+const statePill = computed(() => {
+  if (incompleteCount.value > 0) {
+    return { color: TONES.warn, icon: "bi bi-exclamation-circle-fill", labelKey: "admin.navbar.status.incomplete" };
+  }
+  if (dirty.value) {
+    return { color: TONES.info, icon: "bi bi-pencil-fill", labelKey: "admin.navbar.status.valid" };
+  }
+  return { color: TONES.ok, icon: "bi bi-check-circle-fill", labelKey: "admin.navbar.status.saved" };
+});
+
+// Icône affichée dans le menu quand aucune n'est choisie : les mêmes replis
+// que le vrai menu, un dossier pour un sous-menu (components/navbar/dropdown.vue)
+// et un carré numéroté pour un lien (components/navbar/item.vue).
+function menuIcon(item, index) {
+  if (item.icon) return item.icon;
+  if (item.subitems) return "bi bi-folder2-open";
+  return `bi bi-${(index % 9) + 1}-square-fill`;
+}
+
+// Renommer sur place : la ligne devient l'entrée sélectionnée, et le
+// glisser-déposer est suspendu pour laisser la souris sélectionner du texte.
+const renaming = ref(false);
+
+function startRename(item, parent = null) {
+  renaming.value = true;
+  if (selectedItem.value !== item) selectItem(item, parent);
+}
+
+// Infobulle d'une entrée : sa nature et sa destination.
+function entryMeta(item) {
+  if (item.divider) return i18n.global.t("admin.navbar.types.divider");
+  if (item.subitems) return `${i18n.global.t("admin.navbar.types.submenu")} · ${item.subitems.length}`;
+  if (!item.link) return i18n.global.t("admin.navbar.types.link");
+  const view = views.value.find((candidate) => `/view/${candidate.id}` === item.link);
+  return view ? view.name : item.link;
+}
 
 function loadMenu(value) {
   try {
@@ -247,7 +311,9 @@ function itemType(item) {
 
 function setItemType(item, type) {
   if (type === "divider") {
+    // Un séparateur n'a pas de sous-liens : on les retire, comme pour un lien.
     item.divider = true;
+    delete item.subitems;
     return;
   }
 
@@ -295,6 +361,7 @@ function saveMenu() {
   })
     .then(() => {
       parameter.value.menu = serializeMenu();
+      savedMenu.value = serializeMenu();
       localStorage.setItem("reloadparameters", true);
       save.value.status.show();
     })
@@ -307,12 +374,17 @@ function saveMenu() {
 watch(parameter, () => {
   if (!parameter?.value || initialized.value) return;
   loadMenu(parameter.value.menu || "");
+  savedMenu.value = serializeMenu();
   initialized.value = true;
 }, { deep: true, immediate: true });
 
-watch(menuItems, () => {
-  if (initialized.value) save.value.status.saveable();
-}, { deep: true });
+watch(dirty, (isDirty) => {
+  if (isDirty) {
+    save.value.status.saveable();
+  } else {
+    save.value.status.show();
+  }
+});
 
 onMounted(() => {
   save.value.function = saveMenu;
@@ -324,408 +396,247 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="admin-navbar-page container-fluid px-0 py-1 py-lg-2">
-    <div v-if="parameter?.name" class="d-flex flex-column gap-4">
-      <!-- Hero Header -->
-      <header class="card admin-navbar-hero shadow-sm">
-        <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
-          <div class="admin-navbar-hero-icon"><i class="bi bi-window-stack"></i></div>
-          <div class="flex-grow-1">
-            <p class="admin-navbar-kicker mb-1">{{ $t('admin.header') }}</p>
-            <h4 class="mb-1">{{ $t('admin.navbar.header') }}</h4>
-            <p class="mb-0 text-secondary">{{ $t('admin.navbar.subtitle') }}</p>
+  <AdminPage :title="$t('admin.navbar.header')" :subtitle="$t('admin.navbar.subtitle')" :icon="section.icon"
+    :color="section.color">
+    <template #side>
+      <div class="adm-stat">
+        <span class="adm-stat-value">{{ entryCount }}</span>
+        <span class="adm-stat-label">{{ $t('admin.navbar.status.entries') }}</span>
+      </div>
+      <span class="adm-pill" :style="{ '--adm-c': statePill.color }">
+        <i :class="statePill.icon" aria-hidden="true"></i>
+        {{ $t(statePill.labelKey, { count: incompleteCount }) }}
+      </span>
+    </template>
+
+    <div v-if="loadError" class="adm-banner is-warning" role="alert">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <span>{{ $t('admin.navbar.error.load') }}<br><small>{{ loadError }}</small></span>
+    </div>
+
+    <div v-if="parameter?.name" class="adm-grid is-menu">
+      <!-- Le menu tel qu'il s'affiche : on le modifie sur place -->
+      <section class="adm-card adm-menu" :aria-label="$t('admin.navbar.editor.title')">
+          <div class="adm-menu-head">
+            <img src="/logo.png" alt="">
+            <span class="adm-menu-brand">{{ parameter.name }}</span>
           </div>
-          <span class="badge rounded-pill text-bg-success admin-navbar-state-chip">
-            <i class="bi bi-check-circle-fill me-1"></i>{{ $t('admin.navbar.status.valid') }}
-          </span>
-        </div>
-      </header>
 
-      <!-- Main Columns -->
-      <div class="row g-3">
-        <!-- LEFT COLUMN: Interactive Menu Structure -->
-        <div class="col-12 col-lg-5">
-          <article class="card admin-navbar-panel shadow-sm h-100">
-            <div class="card-body p-0 d-flex flex-column">
-              <div class="admin-navbar-panel-head px-3 py-2 d-flex align-items-center justify-content-between gap-3">
-                <div>
-                  <h5 class="admin-navbar-panel-title mb-1">{{ $t('admin.navbar.editor.title') }}</h5>
-                  <p class="small text-secondary mb-0">{{ $t('admin.navbar.editor.help') }}</p>
+          <p v-if="!menuItems.length" class="adm-menu-empty">{{ $t('admin.navbar.empty') }}</p>
+
+          <div v-else class="adm-menu-list" @dragover="dragOverParentIndex = null">
+            <div v-for="(item, index) in menuItems" :key="item" class="adm-menu-node" :class="{
+              'is-drop-before': (draggingIndex !== null && dragOverIndex === index && draggingIndex > index) || (draggingSubIndex !== null && dragOverIndex === index),
+              'is-drop-after': draggingIndex !== null && dragOverIndex === index && draggingIndex < index,
+              'is-dragging': draggingIndex === index
+            }" :draggable="!renaming" @dragstart="onDragStart(index, $event)" @dragover="onDragOver(index, $event)"
+              @dragleave="onDragLeave(index, $event)" @dragend="clearDragState" @drop="onDrop(index, $event)">
+              <div class="adm-menu-link" :class="{ 'is-active': selectedItem === item, 'is-divider': item.divider }"
+                role="button" tabindex="0" :title="entryMeta(item)" @click="selectItem(item)"
+                @keydown.enter.self.prevent="selectItem(item)">
+                <span class="adm-menu-grip" :title="$t('admin.navbar.actions.order')"><i
+                    class="bi bi-grip-vertical" aria-hidden="true"></i></span>
+                <span v-if="item.divider" class="adm-menu-rule" aria-hidden="true"></span>
+                <template v-else>
+                  <i class="adm-menu-icon" :class="menuIcon(item, index)" aria-hidden="true"></i>
+                  <input v-model="item.name" type="text" class="adm-menu-name"
+                    :placeholder="$t('admin.navbar.untitled')" :aria-label="$t('admin.navbar.fields.name')"
+                    @click.stop @focus="startRename(item)" @blur="renaming = false"
+                    @keydown.enter.prevent="$event.target.blur()">
+                  <i v-if="isIncomplete(item)" class="bi bi-exclamation-circle-fill adm-menu-warn"
+                    :title="$t('admin.navbar.status.incompleteEntry')"></i>
+                  <i v-if="item.subitems" class="bi bi-chevron-down adm-menu-mark" aria-hidden="true"></i>
+                  <i v-else-if="item.external" class="bi bi-box-arrow-up-right adm-menu-mark" aria-hidden="true"></i>
+                </template>
+                <span class="adm-menu-tools">
+                  <button v-if="item.subitems" type="button" :title="$t('admin.navbar.actions.addSubitem')"
+                    :aria-label="$t('admin.navbar.actions.addSubitem')" @click.stop="addSubMenuItem(item)">
+                    <i class="bi bi-plus-lg"></i>
+                  </button>
+                  <button type="button" class="is-danger" :title="$t('global.remove')"
+                    :aria-label="$t('global.remove')" @click.stop="handleRemoveItem(menuItems, index)">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </span>
+              </div>
+
+              <!-- Liens du sous-menu, toujours dépliés pour rester modifiables -->
+              <div v-if="item.subitems" class="adm-menu-sub"
+                :class="{ 'is-drop-target': dragOverParentIndex === index && dragOverSubIndex === -1 }"
+                @dragover.prevent.stop="onSubListDragOver(index, $event)" @dragleave.stop="onSubListDragLeave"
+                @drop.stop="onSubListDrop(index, $event)">
+                <div v-for="(subitem, subindex) in item.subitems" :key="subitem" class="adm-menu-node" :class="{
+                  'is-drop-before': (draggingSubIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex && (draggingParentIndex !== index || draggingSubIndex > subindex)) || (draggingIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex),
+                  'is-drop-after': draggingSubIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex && draggingParentIndex === index && draggingSubIndex < subindex,
+                  'is-dragging': draggingSubIndex === subindex && draggingParentIndex === index
+                }" :draggable="!renaming" @dragstart.stop="onSubDragStart(index, subindex, $event)"
+                  @dragover.stop="onSubDragOver(index, subindex, $event)"
+                  @dragleave.stop="onSubDragLeave(index, subindex, $event)" @dragend.stop="clearDragState"
+                  @drop.stop="onSubDrop(index, subindex, $event)">
+                  <div class="adm-menu-link"
+                    :class="{ 'is-active': selectedItem === subitem, 'is-divider': subitem.divider }" role="button"
+                    tabindex="0" :title="entryMeta(subitem)" @click.stop="selectItem(subitem, item)"
+                    @keydown.enter.self.prevent.stop="selectItem(subitem, item)">
+                    <span class="adm-menu-grip" :title="$t('admin.navbar.actions.order')"><i
+                        class="bi bi-grip-vertical" aria-hidden="true"></i></span>
+                    <span v-if="subitem.divider" class="adm-menu-rule" aria-hidden="true"></span>
+                    <template v-else>
+                      <i v-if="subitem.icon" class="adm-menu-icon" :class="subitem.icon" aria-hidden="true"></i>
+                      <input v-model="subitem.name" type="text" class="adm-menu-name"
+                        :placeholder="$t('admin.navbar.untitled')" :aria-label="$t('admin.navbar.fields.name')"
+                        @click.stop @focus="startRename(subitem, item)" @blur="renaming = false"
+                        @keydown.enter.prevent="$event.target.blur()">
+                      <i v-if="isIncomplete(subitem)" class="bi bi-exclamation-circle-fill adm-menu-warn"
+                        :title="$t('admin.navbar.status.incompleteEntry')"></i>
+                      <i v-if="subitem.external" class="bi bi-box-arrow-up-right adm-menu-mark" aria-hidden="true"></i>
+                    </template>
+                    <span class="adm-menu-tools">
+                      <button type="button" class="is-danger" :title="$t('global.remove')"
+                        :aria-label="$t('global.remove')"
+                        @click.stop="handleRemoveItem(item.subitems, subindex, item)">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </span>
+                  </div>
                 </div>
-                <!-- Add Button (At the start of the list) -->
-                <button v-if="menuItems.length" type="button" class="btn btn-sm btn-primary text-nowrap" @click="addMenuItem('start')">
-                  <i class="bi bi-plus-lg me-1"></i>{{ $t('admin.navbar.actions.add') }}
+
+                <button v-if="draggingIndex === null && draggingSubIndex === null" type="button"
+                  class="adm-menu-add is-sub" @click.stop="addSubMenuItem(item)">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>{{ $t('admin.navbar.actions.addSubitem') }}
                 </button>
+
+                <!-- Zone de dépôt en fin de sous-menu -->
+                <div
+                  v-if="dragOverParentIndex === index && (draggingIndex !== null || (draggingParentIndex !== null && draggingParentIndex !== index))"
+                  class="adm-menu-drop" :class="{ 'is-over': dragOverSubIndex === -1 }"
+                  @dragover.prevent.stop="onSubListDragOver(index, $event)" @dragleave.stop="onSubListDragLeave"
+                  @drop.stop="onSubListDrop(index, $event)">
+                  <i class="bi bi-plus-circle-dotted" aria-hidden="true"></i>{{ $t('admin.navbar.actions.dropAtEnd') }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Zone de dépôt en fin de menu, pour sortir un lien d'un sous-menu -->
+            <div v-if="draggingSubIndex !== null && draggingParentIndex !== null" class="adm-menu-drop"
+              :class="{ 'is-over': dragOverMainEnd }" @dragover.prevent="dragOverMainEnd = true"
+              @dragleave="dragOverMainEnd = false" @drop="onMainEndDrop($event)">
+              <i class="bi bi-plus-circle-dotted" aria-hidden="true"></i>{{ $t('admin.navbar.actions.dropAtEnd') }}
+            </div>
+          </div>
+
+          <button type="button" class="adm-menu-add" @click="addMenuItem('end')">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>{{ $t(menuItems.length ? 'admin.navbar.actions.add' : 'admin.navbar.actions.addFirst') }}
+          </button>
+      </section>
+
+      <div class="adm-stack">
+        <!-- Réglages de l'entrée sélectionnée -->
+        <AdminCard :title="$t('admin.navbar.config.title')" :hint="$t('admin.navbar.config.help')">
+          <div v-if="!selectedItem" class="adm-empty">
+            <span class="adm-empty-icon"><i class="bi bi-cursor" aria-hidden="true"></i></span>
+            <p class="adm-empty-text">{{ $t('admin.navbar.config.noSelection') }}</p>
+          </div>
+
+          <form v-else class="adm-form" @submit.prevent>
+            <div class="adm-field">
+              <span class="adm-label">{{ $t('admin.navbar.fields.type') }}</span>
+              <div class="adm-filters" role="group" :aria-label="$t('admin.navbar.fields.type')">
+                <template v-if="!selectedParentItem">
+                  <button v-for="type in ENTRY_TYPES" :key="type.id" type="button"
+                    :class="{ 'is-active': itemType(selectedItem) === type.id }"
+                    @click="setItemType(selectedItem, type.id)">
+                    <i :class="type.icon" aria-hidden="true"></i>{{ $t(`admin.navbar.types.${type.id}`) }}
+                  </button>
+                </template>
+                <template v-else>
+                  <button type="button" :class="{ 'is-active': !selectedItem.divider }"
+                    @click="setSubitemType(selectedItem, false)">
+                    <i class="bi bi-link-45deg" aria-hidden="true"></i>{{ $t('admin.navbar.types.link') }}
+                  </button>
+                  <button type="button" :class="{ 'is-active': selectedItem.divider }"
+                    @click="setSubitemType(selectedItem, true)">
+                    <i class="bi bi-hr" aria-hidden="true"></i>{{ $t('admin.navbar.types.divider') }}
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            <p v-if="selectedItem.divider" class="adm-note">
+              <i class="bi bi-hr" aria-hidden="true"></i>
+              <span>{{ $t('admin.navbar.config.dividerHelp') }}</span>
+            </p>
+
+            <template v-else>
+              <div class="adm-field">
+                <label class="adm-label" for="NavName">{{ $t('admin.navbar.fields.name') }}</label>
+                <input id="NavName" v-model="selectedItem.name" type="text" class="adm-input"
+                  :placeholder="$t('admin.navbar.fields.namePlaceholder')">
               </div>
 
-              <div class="admin-navbar-visual-editor flex-grow-1 p-3" @dragover="dragOverParentIndex = null">
-                <div v-if="loadError" class="alert alert-warning mb-3" role="alert">
-                  <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $t('admin.navbar.error.load') }}
-                  <div class="small mt-1">{{ loadError }}</div>
-                </div>
+              <div class="adm-field">
+                <label class="adm-label" for="NavIcon">{{ $t('admin.navbar.fields.icon') }}</label>
+                <AdminIconPicker id="NavIcon" v-model="selectedItem.icon" />
+                <p class="adm-help">
+                  {{ $t('admin.navbar.fields.iconHelp') }}
+                  <a v-for="resource in resourceLinks" :key="resource.labelKey" :href="resource.href" class="adm-link ms-1"
+                    target="_blank" rel="noreferrer">{{ $t(resource.labelKey) }}</a>
+                </p>
+              </div>
 
-                <!-- Empty State -->
-                <div v-if="!menuItems.length" class="admin-navbar-empty text-center">
-                  <i class="bi bi-list-ul d-block mb-2"></i>
-                  <p class="mb-3">{{ $t('admin.navbar.empty') }}</p>
-                  <button type="button" class="btn btn-primary" @click="addMenuItem('end')">
-                    <i class="bi bi-plus-lg me-1"></i>{{ $t('admin.navbar.actions.addFirst') }}
-                  </button>
-                </div>
-
-                <!-- Interactive Menu List -->
-                <div v-else class="admin-navbar-menu-list">
-                  <div
-                    v-for="(item, index) in menuItems"
-                    :key="item"
-                    class="admin-navbar-item-card"
-                    :class="{
-                      active: selectedItem === item,
-                      'drag-over-before': (draggingIndex !== null && dragOverIndex === index && draggingIndex > index) || (draggingSubIndex !== null && dragOverIndex === index),
-                      'drag-over-after': draggingIndex !== null && dragOverIndex === index && draggingIndex < index,
-                      'dragging': draggingIndex === index
-                    }"
-                    draggable="true"
-                    @dragstart="onDragStart(index, $event)"
-                    @dragover="onDragOver(index, $event)"
-                    @dragleave="onDragLeave(index, $event)"
-                    @dragend="clearDragState"
-                    @drop="onDrop(index, $event)"
-                  >
-                    <!-- Drag Handle -->
-                    <div class="admin-navbar-item-drag-handle">
-                      <i class="bi bi-grip-vertical"></i>
-                    </div>
-
-                    <!-- Content (Select Item on Click) -->
-                    <div class="admin-navbar-item-content" @click="selectItem(item)">
-                      <div class="admin-navbar-item-icon-wrapper">
-                        <i :class="item.divider ? 'bi bi-hr' : (item.icon || 'bi-link-45deg')"></i>
-                      </div>
-                      <div class="admin-navbar-item-details">
-                        <span class="admin-navbar-item-title">
-                          {{ item.divider ? $t('admin.navbar.item.divider') : (item.name || $t('admin.navbar.untitled')) }}
-                        </span>
-                        <span class="admin-navbar-item-badge badge" :class="item.divider ? 'text-bg-secondary' : (item.subitems ? 'text-bg-info' : 'text-bg-primary')">
-                          {{ item.divider ? $t('admin.navbar.types.divider') : (item.subitems ? $t('admin.navbar.types.submenu') : $t('admin.navbar.types.link')) }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Delete Button -->
-                    <button type="button" class="btn btn-link text-danger admin-navbar-item-delete" @click.stop="handleRemoveItem(menuItems, index)">
-                      <i class="bi bi-trash"></i>
+              <!-- Destination : seulement pour un lien -->
+              <template v-if="!selectedItem.subitems">
+                <div class="adm-field">
+                  <span class="adm-label">{{ $t('admin.navbar.fields.destination') }}</span>
+                  <div class="adm-filters" role="group" :aria-label="$t('admin.navbar.fields.destination')">
+                    <button type="button" :class="{ 'is-active': !selectedItem.external }"
+                      @click="setExternal(selectedItem, false)">
+                      <i class="bi bi-grid-1x2" aria-hidden="true"></i>{{ $t('admin.navbar.destinations.internal') }}
                     </button>
-
-                    <!-- Nested Subitems (Submenu) -->
-                    <div
-                      v-if="item.subitems"
-                      v-show="item.subitems.length || draggingIndex !== null || draggingSubIndex !== null"
-                      class="admin-navbar-subitems-list w-100"
-                      :class="{ 'subitems-list-drag-over': dragOverParentIndex === index && dragOverSubIndex === -1 }"
-                      @dragover.prevent.stop="onSubListDragOver(index, $event)"
-                      @dragleave.stop="onSubListDragLeave"
-                      @drop.stop="onSubListDrop(index, $event)"
-                    >
-                      <div
-                        v-for="(subitem, subindex) in item.subitems"
-                        :key="subitem"
-                        class="admin-navbar-subitem-card"
-                        :class="{
-                          active: selectedItem === subitem,
-                          'drag-over-before': (draggingSubIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex && (draggingParentIndex !== index || draggingSubIndex > subindex)) || (draggingIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex),
-                          'drag-over-after': draggingSubIndex !== null && dragOverParentIndex === index && dragOverSubIndex === subindex && draggingParentIndex === index && draggingSubIndex < subindex,
-                          'dragging': draggingSubIndex === subindex && draggingParentIndex === index
-                        }"
-                        draggable="true"
-                        @dragstart.stop="onSubDragStart(index, subindex, $event)"
-                        @dragover.stop="onSubDragOver(index, subindex, $event)"
-                        @dragleave.stop="onSubDragLeave(index, subindex, $event)"
-                        @dragend.stop="clearDragState"
-                        @drop.stop="onSubDrop(index, subindex, $event)"
-                        @click.stop="selectItem(subitem, item)"
-                      >
-                        <!-- Sub Drag Handle -->
-                        <div class="admin-navbar-item-drag-handle">
-                          <i class="bi bi-grip-vertical"></i>
-                        </div>
-
-                        <!-- Sub Content -->
-                        <div class="admin-navbar-item-icon-wrapper">
-                          <i :class="subitem.divider ? 'bi bi-hr' : (subitem.icon || 'bi-dot')"></i>
-                        </div>
-                        <div class="admin-navbar-item-details">
-                          <span class="admin-navbar-item-title">
-                            {{ subitem.divider ? $t('admin.navbar.item.divider') : (subitem.name || $t('admin.navbar.untitled')) }}
-                          </span>
-                          <span class="admin-navbar-item-badge badge text-bg-light border">
-                            {{ subitem.divider ? $t('admin.navbar.types.divider') : $t('admin.navbar.types.link') }}
-                          </span>
-                        </div>
-
-                        <!-- Sub Delete -->
-                        <button type="button" class="btn btn-link text-danger admin-navbar-item-delete" @click.stop="handleRemoveItem(item.subitems, subindex, item)">
-                          <i class="bi bi-trash"></i>
-                        </button>
-                      </div>
-
-                      <!-- Placeholder to drop at the end -->
-                      <div
-                        v-if="dragOverParentIndex === index && (draggingIndex !== null || (draggingParentIndex !== null && draggingParentIndex !== index))"
-                        class="admin-navbar-subitem-placeholder"
-                        :class="{ 'drag-over': dragOverSubIndex === -1 }"
-                        @dragover.prevent.stop="onSubListDragOver(index, $event)"
-                        @dragleave.stop="onSubListDragLeave"
-                        @drop.stop="onSubListDrop(index, $event)"
-                      >
-                        <i class="bi bi-plus-circle-dotted me-1"></i>
-                        <span>{{ $t('admin.navbar.actions.dropAtEnd') }}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Placeholder to drop at the end of the main menu -->
-                  <div
-                    v-if="draggingSubIndex !== null && draggingParentIndex !== null"
-                    class="admin-navbar-main-placeholder"
-                    :class="{ 'drag-over': dragOverMainEnd }"
-                    @dragover.prevent="dragOverMainEnd = true"
-                    @dragleave="dragOverMainEnd = false"
-                    @drop="onMainEndDrop($event)"
-                  >
-                    <i class="bi bi-plus-circle-dotted me-1"></i>
-                    <span>{{ $t('admin.navbar.actions.dropAtEnd') }}</span>
+                    <button type="button" :class="{ 'is-active': selectedItem.external }"
+                      @click="setExternal(selectedItem, true)">
+                      <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>{{ $t('admin.navbar.destinations.external') }}
+                    </button>
                   </div>
                 </div>
 
-                <!-- Add Button (At the end of the list) -->
-                <div v-if="menuItems.length" class="admin-navbar-add-actions mt-3 pt-3 border-top d-flex justify-content-center">
-                  <button type="button" class="btn btn-sm btn-outline-primary animate-hover-pulse" @click="addMenuItem('end')">
-                    <i class="bi bi-plus-lg me-1"></i>{{ $t('admin.navbar.actions.add') }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <!-- RIGHT COLUMN: Configuration Form -->
-        <div class="col-12 col-lg-7">
-          <article class="card admin-navbar-panel shadow-sm h-100">
-            <div class="card-body p-0 d-flex flex-column">
-              <div class="admin-navbar-panel-head px-3 py-2">
-                <h5 class="admin-navbar-panel-title mb-1">Configuration</h5>
-                <p class="small text-secondary mb-0">Modifiez les paramètres de l'élément sélectionné</p>
-              </div>
-
-              <div class="p-3 flex-grow-1">
-                <!-- Empty State (No selection) -->
-                <div v-if="!selectedItem" class="h-100 d-flex flex-column align-items-center justify-content-center text-center text-secondary py-5">
-                  <i class="bi bi-sliders2 d-block mb-3 fs-1 text-primary-emphasis opacity-50"></i>
-                  <p class="mb-0">Sélectionnez un élément dans le menu à gauche pour commencer sa configuration.</p>
+                <div v-if="selectedItem.external" class="adm-field">
+                  <label class="adm-label" for="NavExternal">{{ $t('admin.navbar.fields.externalUrl') }}</label>
+                  <input id="NavExternal" v-model="selectedItem.link" type="url" class="adm-input"
+                    placeholder="https://example.com">
+                  <label class="adm-switch mt-1">
+                    <input v-model="selectedItem.newtab" type="checkbox" role="switch">
+                    <span class="adm-switch-track"></span>
+                    <span class="adm-switch-label">{{ $t('admin.navbar.fields.newtab') }}</span>
+                  </label>
                 </div>
 
-                <!-- Form -->
-                <div v-else class="d-flex flex-column gap-3">
-                  <!-- Type selector (Main element) -->
-                  <div v-if="!selectedParentItem">
-                    <label class="form-label small fw-semibold d-block mb-2">{{ $t('admin.navbar.fields.type') }}</label>
-                    <div class="btn-group w-100" role="group">
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        :class="itemType(selectedItem) === 'link' ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="setItemType(selectedItem, 'link')"
-                      >
-                        <i class="bi bi-link-45deg me-1"></i>{{ $t('admin.navbar.types.link') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        :class="itemType(selectedItem) === 'submenu' ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="setItemType(selectedItem, 'submenu')"
-                      >
-                        <i class="bi bi-diagram-2 me-1"></i>{{ $t('admin.navbar.types.submenu') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        :class="itemType(selectedItem) === 'divider' ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="setItemType(selectedItem, 'divider')"
-                      >
-                        <i class="bi bi-hr me-1"></i>{{ $t('admin.navbar.types.divider') }}
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Type selector (Sub-element) -->
-                  <div v-else>
-                    <label class="form-label small fw-semibold d-block mb-2">{{ $t('admin.navbar.fields.type') }}</label>
-                    <div class="btn-group w-100" role="group">
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        :class="!selectedItem.divider ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="setSubitemType(selectedItem, false)"
-                      >
-                        <i class="bi bi-link-45deg me-1"></i>{{ $t('admin.navbar.types.link') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-sm"
-                        :class="selectedItem.divider ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="setSubitemType(selectedItem, true)"
-                      >
-                        <i class="bi bi-hr me-1"></i>{{ $t('admin.navbar.types.divider') }}
-                      </button>
-                    </div>
-                  </div>
-
-                  <hr class="my-2">
-
-                  <!-- Divider settings (empty) -->
-                  <div v-if="selectedItem.divider" class="text-center py-4 text-secondary">
-                    <i class="bi bi-hr fs-2 mb-2 d-block text-secondary-emphasis"></i>
-                    <p class="mb-0">Cet élément sert de séparateur visuel entre deux rubriques du menu.</p>
-                  </div>
-
-                  <!-- Link/Submenu fields -->
-                  <div v-else class="d-flex flex-column gap-3">
-                    <div class="row g-3">
-                      <!-- Name -->
-                      <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">{{ $t('admin.navbar.fields.name') }}</label>
-                        <input v-model="selectedItem.name" type="text" class="form-control" :placeholder="$t('admin.navbar.fields.namePlaceholder')">
-                      </div>
-
-                      <!-- Icon -->
-                      <div class="col-12 col-md-6">
-                        <label class="form-label small fw-semibold">{{ $t('admin.navbar.fields.icon') }}</label>
-                        <div class="input-group">
-                          <span class="input-group-text"><i :class="selectedItem.icon || 'bi bi-image'"></i></span>
-                          <input v-model="selectedItem.icon" type="text" class="form-control" placeholder="bi bi-grid">
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Destination (Only for links) -->
-                    <div v-if="!selectedItem.subitems" class="d-flex flex-column gap-3">
-                      <div>
-                        <label class="form-label small fw-semibold d-block">{{ $t('admin.navbar.fields.destination') }}</label>
-                        <div class="btn-group w-100" role="group">
-                          <button
-                            type="button"
-                            class="btn btn-sm"
-                            :class="!selectedItem.external ? 'btn-primary' : 'btn-outline-secondary'"
-                            @click="setExternal(selectedItem, false)"
-                          >
-                            {{ $t('admin.navbar.destinations.internal') }}
-                          </button>
-                          <button
-                            type="button"
-                            class="btn btn-sm"
-                            :class="selectedItem.external ? 'btn-primary' : 'btn-outline-secondary'"
-                            @click="setExternal(selectedItem, true)"
-                          >
-                            {{ $t('admin.navbar.destinations.external') }}
-                          </button>
-                        </div>
-                      </div>
-
-                      <!-- External -->
-                      <div v-if="selectedItem.external" class="col-12">
-                        <label class="form-label small fw-semibold">{{ $t('admin.navbar.fields.externalUrl') }}</label>
-                        <input v-model="selectedItem.link" type="url" class="form-control" placeholder="https://example.com">
-                        <div class="form-check mt-2">
-                          <input id="selected-newtab" v-model="selectedItem.newtab" class="form-check-input" type="checkbox">
-                          <label for="selected-newtab" class="form-check-label small">{{ $t('admin.navbar.fields.newtab') }}</label>
-                        </div>
-                      </div>
-
-                      <!-- Internal -->
-                      <div v-else class="col-12">
-                        <label class="form-label small fw-semibold">{{ $t('admin.navbar.fields.view') }}</label>
-                        <select
-                          class="form-select"
-                          :value="selectedItem._customInternal || (selectedItem.link && !isKnownInternalView(selectedItem.link)) ? '__custom__' : selectedItem.link"
-                          @change="changeInternalDestination(selectedItem, $event)"
-                        >
-                          <option value="">{{ $t('admin.navbar.destinations.chooseView') }}</option>
-                          <option v-for="view in views" :key="view.id" :value="`/view/${view.id}`">{{ view.name }}</option>
-                          <option value="__custom__">{{ $t('admin.navbar.destinations.custom') }}</option>
-                        </select>
-                        <input
-                          v-if="selectedItem._customInternal || (selectedItem.link && !isKnownInternalView(selectedItem.link))"
-                          v-model="selectedItem.link"
-                          type="text"
-                          class="form-control mt-2"
-                          :placeholder="$t('admin.navbar.fields.linkPlaceholder')"
-                        >
-                      </div>
-                    </div>
-
-                    <!-- Submenu subitems manager -->
-                    <div v-if="selectedItem.subitems" class="mt-2">
-                      <div class="d-flex align-items-center justify-content-between mb-2">
-                        <label class="form-label small fw-semibold mb-0">Sous-liens de ce sous-menu</label>
-                        <button type="button" class="btn btn-xs btn-outline-primary animate-hover-pulse" @click="addSubMenuItem(selectedItem)">
-                          <i class="bi bi-plus-lg me-1"></i>Ajouter un sous-élément
-                        </button>
-                      </div>
-
-                      <div class="admin-navbar-submenu-items-config border rounded p-2 bg-body-tertiary">
-                        <div v-if="!selectedItem.subitems.length" class="text-center text-secondary py-3 small">
-                          Aucun sous-élément. Ajoutez-en un à l'aide du bouton ci-dessus ou à gauche.
-                        </div>
-                        <div v-else class="d-flex flex-column gap-2">
-                          <div
-                            v-for="(subitem, subindex) in selectedItem.subitems"
-                            :key="subitem"
-                            class="d-flex align-items-center justify-content-between p-2 rounded border bg-body cursor-pointer admin-navbar-subitem-row"
-                            :class="{ 'border-primary bg-primary-subtle': selectedItem === subitem }"
-                            @click="selectItem(subitem, selectedItem)"
-                          >
-                            <div class="d-flex align-items-center gap-2">
-                              <i :class="subitem.divider ? 'bi bi-hr' : (subitem.icon || 'bi-dot')"></i>
-                              <span class="small fw-semibold">
-                                {{ subitem.divider ? $t('admin.navbar.item.divider') : (subitem.name || $t('admin.navbar.untitled')) }}
-                              </span>
-                            </div>
-                            <button type="button" class="btn btn-link text-danger p-0" @click.stop="handleRemoveItem(selectedItem.subitems, subindex, selectedItem)">
-                              <i class="bi bi-trash"></i>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div v-else class="adm-field">
+                  <label class="adm-label" for="NavView">{{ $t('admin.navbar.fields.view') }}</label>
+                  <select id="NavView" class="adm-input"
+                    :value="selectedItem._customInternal || (selectedItem.link && !isKnownInternalView(selectedItem.link)) ? '__custom__' : selectedItem.link"
+                    @change="changeInternalDestination(selectedItem, $event)">
+                    <option value="">{{ $t('admin.navbar.destinations.chooseView') }}</option>
+                    <option v-for="view in views" :key="view.id" :value="`/view/${view.id}`">{{ view.name }}</option>
+                    <option value="__custom__">{{ $t('admin.navbar.destinations.custom') }}</option>
+                  </select>
+                  <input
+                    v-if="selectedItem._customInternal || (selectedItem.link && !isKnownInternalView(selectedItem.link))"
+                    v-model="selectedItem.link" type="text" class="adm-input"
+                    :placeholder="$t('admin.navbar.fields.linkPlaceholder')">
                 </div>
-              </div>
+              </template>
 
-              <!-- Useful Links -->
-              <div class="px-3 pb-3 pt-2 border-top d-flex flex-wrap gap-2">
-                <a v-for="resource in resourceLinks" :key="resource.labelKey" :href="resource.href" class="admin-navbar-resource-link" target="_blank" rel="noreferrer">
-                  <i :class="resource.icon"></i><span>{{ $t(resource.labelKey) }}</span>
-                </a>
-              </div>
-            </div>
-          </article>
-        </div>
-
+              <p v-else class="adm-note">
+                <i class="bi bi-diagram-2" aria-hidden="true"></i>
+                <span>{{ $t('admin.navbar.config.submenuHelp') }}</span>
+              </p>
+            </template>
+          </form>
+        </AdminCard>
 
       </div>
     </div>
 
-    <!-- Loading state -->
-    <div v-else class="card admin-navbar-panel shadow-sm">
-      <div class="card-body p-4">
-        <div class="placeholder-glow">
-          <span class="placeholder col-6 mb-3"></span>
-          <span class="placeholder col-12 mb-2"></span>
-          <span class="placeholder col-10 mb-2"></span>
-          <span class="placeholder col-8"></span>
-        </div>
-      </div>
-    </div>
-  </section>
+    <div v-else class="adm-skeleton" aria-hidden="true"></div>
+  </AdminPage>
 </template>

@@ -78,14 +78,27 @@
       "bg": "Background",
       "dark": "Dark",
       "light": "Light",
-      "defaultview": "Home"
+      "defaultview": "Home",
+      "colorStart": "Start",
+      "colorEnd": "End",
+      "subtitle": "Name, home page, language and background of the instance",
+      "identity": "Instance",
+      "identityHint": "Name, home page and default language",
+      "nameHelp": "Shown in the sidebar.",
+      "defaultviewHelp": "View opened when landing on the application.",
+      "langHelp": "Default interface language.",
+      "bgHelp": "Gradient shown behind the application, for each theme"
     },
     "navbar": {
       "header": "Navbar",
       "subtitle": "Configure menu structure and links",
       "status": {
         "valid": "Menu is ready to save",
-        "invalid": "Menu has errors"
+        "invalid": "Menu has errors",
+        "saved": "Menu saved",
+        "incomplete": "{count} incomplete entry(ies)",
+        "incompleteEntry": "Missing label or destination",
+        "entries": "Entries"
       },
       "editor": {
         "title": "Navigation editor",
@@ -129,7 +142,8 @@
         "icon": "Icon",
         "divider": "Divider",
         "external": "External link",
-        "newtab": "Open in a new tab"
+        "newtab": "Open in a new tab",
+        "iconHelp": "Click an icon to pick it. A CSS class can also be typed directly. Online catalogues:"
       },
       "submenu": {
         "title": "Submenu"
@@ -166,6 +180,13 @@
         "req-string": "The value must be a text",
         "subitems": "The imbrication of \"subitems\" is not supported",
         "unknown-key": "The following key is not supported"
+      },
+      "config": {
+        "title": "Selected entry",
+        "help": "Type, label, icon and destination",
+        "noSelection": "Select an entry in the tree to configure it.",
+        "dividerHelp": "A divider draws a line between two sections of the menu.",
+        "submenuHelp": "A submenu groups links: add them with the \"+\" button on its row, or drag existing links into it."
       }
     },
     "users": {
@@ -189,7 +210,18 @@
       "password": "Password",
       "askdelete": "Are you sure you want to delete the user",
       "gitlab": "GitLab",
-      "externalhint": "This account is served by the GitLab connector: its type and its linked groups are managed by the connector."
+      "externalhint": "This account is served by the GitLab connector: its type and its linked groups are managed by the connector.",
+      "new": "New user",
+      "search": "Search for a user or a group",
+      "noresult": "No user matches the search.",
+      "you": "You",
+      "all": "All",
+      "empty": "No user",
+      "localHint": "Password managed in Datalchemist",
+      "ldapHint": "Authenticated by the LDAP directory",
+      "passwordKeep": "Leave empty to keep the current password.",
+      "groupsSelf": "You cannot change your own groups.",
+      "deleteWarning": "Their roles and API tokens will be deleted. This cannot be undone."
     },
     "groups": {
       "header": "Groups",
@@ -218,7 +250,12 @@
         "gitlabId": "Identifier",
         "gitlabIdPlaceholder": "45",
         "gitlabIdHelp": "The numeric group id, stable across renames. It is only compared when groups are read through the API."
-      }
+      },
+      "new": "New group",
+      "search": "Search for a group",
+      "noresult": "No group matches the search.",
+      "members": "Members",
+      "empty": "No group"
     },
     "acl": {
       "header": "Access control",
@@ -233,7 +270,14 @@
       "protected": "Protected",
       "public": "Public",
       "toggleprotection": "Toggle protection",
-      "allowgroups": "Allow groups"
+      "allowgroups": "Allow groups",
+      "search": "Search for a view",
+      "all": "All",
+      "publiccount": "Public",
+      "empty": "No view",
+      "nogroup": "No allowed group",
+      "groups": "Groups",
+      "publicNote": "This view is public: the chosen groups will only apply once protection is turned on."
     },
     "connectors": {
       "header": "Connectors",
@@ -272,7 +316,13 @@
           "unchanged": "Unchanged (leave empty to keep)",
           "clear": "Clear",
           "notSet": "Not set",
-          "set": "Set"
+          "set": "Set",
+          "groups": {
+            "repo": "Repository",
+            "auth": "Authentication",
+            "sync": "Synchronisation",
+            "secrets": "Secrets encryption"
+          }
         },
         "actions": {
           "test": "Test connection",
@@ -338,7 +388,8 @@
       },
       "list": {
         "open": "Open",
-        "notConfigured": "Not configured"
+        "notConfigured": "Not configured",
+        "active": "Active"
       },
       "gitlab": {
         "cardTitle": "GitLab Authentication",
@@ -371,7 +422,12 @@
           "unchanged": "Unchanged (leave empty to keep)",
           "clear": "Clear",
           "notSet": "Not set",
-          "set": "Set"
+          "set": "Set",
+          "groups": {
+            "application": "GitLab application",
+            "callback": "Callback address",
+            "groups": "Groups"
+          }
         },
         "levels": {
           "0": "Any membership",
@@ -424,7 +480,11 @@
           "login": "Login field",
           "user": "User",
           "password": "Password",
-          "bindHelp": "Account used to look users up in the directory. Leave both fields empty for an anonymous search."
+          "bindHelp": "Account used to look users up in the directory. Leave both fields empty for an anonymous search.",
+          "groups": {
+            "server": "Server",
+            "search": "Account lookup"
+          }
         },
         "actions": {
           "test": "Test the connection",
@@ -448,6 +508,23 @@
           "reachable": "Directory reachable"
         }
       }
+    },
+    "nav": {
+      "instance": "Instance",
+      "access": "Access",
+      "integrations": "Integrations"
+    },
+    "icons": {
+      "browse": "Browse",
+      "search": "Search an icon (home, chart, user…)",
+      "all": "All",
+      "bootstrap": "Bootstrap",
+      "fontAwesome": "Font Awesome",
+      "loading": "Loading icons…",
+      "error": "The icon catalogue could not be loaded.",
+      "none": "No icon for \"{query}\".",
+      "count": "{shown} of {total} icons",
+      "more": "Show more"
     }
   },
   "edit": {
@@ -900,7 +977,6 @@
   "apitokens": {
     "header": "API tokens",
     "hint": "A token acts with your permissions on the API (Authorization: Bearer header). It can neither manage tokens nor change your password.",
-    "adminHint": "Tokens of every user. Revoking a token cuts its access immediately.",
     "adminSubtitle": "Review and revoke users' API tokens",
     "name": "Name",
     "owner": "User",

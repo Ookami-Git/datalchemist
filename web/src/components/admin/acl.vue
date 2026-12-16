@@ -1,8 +1,14 @@
 <script setup>
 import { computed, ref, onMounted, inject } from "vue";
 import axios from 'axios';
+import AdminPage from './ui/AdminPage.vue';
+import AdminCard from './ui/AdminCard.vue';
+import { SECTIONS } from './ui/sections.js';
+import { hueOf } from './ui/identity.js';
 
 const apiUrl = inject('apiUrl');
+
+const section = SECTIONS.acl;
 
 const Views = ref({})
 const Groups = ref({})
@@ -24,6 +30,26 @@ const groupsList = computed(() =>
 const totalViews = computed(() => viewsList.value.length);
 const protectedViews = computed(() => viewsList.value.filter((view) => view.protected).length);
 
+const search = ref('');
+// Filtre par état : '' (toutes), 'protected' ou 'public'.
+const statusFilter = ref('');
+
+const statusFilters = computed(() => [
+    { id: '', labelKey: 'admin.acl.all', count: totalViews.value },
+    { id: 'protected', labelKey: 'admin.acl.protectedcount', count: protectedViews.value },
+    { id: 'public', labelKey: 'admin.acl.publiccount', count: totalViews.value - protectedViews.value },
+]);
+
+const filteredViews = computed(() => {
+    const query = search.value.trim().toLowerCase();
+    return viewsList.value.filter((view) => {
+        if (statusFilter.value && (statusFilter.value === 'protected') !== Boolean(view.protected)) {
+            return false;
+        }
+        return !query || `${view.name}`.toLowerCase().includes(query);
+    });
+});
+
 const getAclGroupIds = (viewId) => {
     const aclView = Acls.value?.views?.[viewId];
     if (!aclView || !Array.isArray(aclView.allow_gid)) {
@@ -43,16 +69,6 @@ const getGroupName = (groupId) => {
 };
 
 const isGroupAllowed = (viewId, groupId) => getAclGroupIds(viewId).includes(groupId);
-
-const selectedViewGroups = computed(() => {
-    if (!ViewAction.value) {
-        return [];
-    }
-    return getAclGroupIds(ViewAction.value.id).map((groupId) => ({
-        id: groupId,
-        name: getGroupName(groupId),
-    }));
-});
 
 const fetchViews = async () => {
     try {
@@ -119,7 +135,7 @@ async function RemoveAcl(vid, gid) {
     }
 }
 
-async function ToggleProtection(view) {
+async function ToggleProtection(view, event) {
     if (!view) {
         return;
     }
@@ -133,6 +149,10 @@ async function ToggleProtection(view) {
         view.protected = nextProtectedState;
     } catch (error) {
         console.error('Failed to toggle protection', error);
+        // L'interrupteur a déjà basculé à l'écran : il revient à l'état réel.
+        if (event?.target) {
+            event.target.checked = Boolean(view.protected);
+        }
     }
 }
 
@@ -142,126 +162,131 @@ onMounted(async () => {
 </script>
 
 <template>
-    <section class="admin-acl-page container-fluid px-0 py-1 py-lg-2">
-        <div class="d-flex flex-column gap-3 gap-xxl-4">
-            <header class="card admin-acl-hero shadow-sm">
-                <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
-                    <div class="admin-acl-hero-icon">
-                        <i class="bi bi-shield-lock-fill"></i>
-                    </div>
-                    <div class="flex-grow-1">
-                        <p class="admin-acl-kicker mb-1">{{ $t('admin.header') }}</p>
-                        <h4 class="mb-1">{{ $t('admin.acl.header') }}</h4>
-                        <p class="mb-0 text-secondary">{{ $t('admin.acl.subtitle') }}</p>
-                    </div>
-                    <div class="d-flex gap-2 flex-wrap justify-content-lg-end">
-                        <span class="badge rounded-pill admin-acl-state-chip text-bg-info">
-                            <i class="bi bi-grid-3x3-gap-fill me-1"></i>
-                            {{ $t('admin.acl.total') }}: {{ totalViews }}
-                        </span>
-                        <span class="badge rounded-pill admin-acl-state-chip text-bg-success">
-                            <i class="bi bi-shield-lock-fill me-1"></i>
-                            {{ $t('admin.acl.protectedcount') }}: {{ protectedViews }}
-                        </span>
-                    </div>
+    <AdminPage :title="$t('admin.acl.header')" :subtitle="$t('admin.acl.subtitle')" :icon="section.icon"
+        :color="section.color">
+        <template #side>
+            <div class="adm-stat">
+                <span class="adm-stat-value">{{ totalViews }}</span>
+                <span class="adm-stat-label">{{ $t('admin.acl.total') }}</span>
+            </div>
+            <div class="adm-stat">
+                <span class="adm-stat-value">{{ protectedViews }}</span>
+                <span class="adm-stat-label">{{ $t('admin.acl.protectedcount') }}</span>
+            </div>
+        </template>
+
+        <AdminCard flush>
+            <template #tools>
+                <div class="adm-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" v-model="search" :placeholder="$t('admin.acl.search')"
+                        :aria-label="$t('admin.acl.search')">
                 </div>
-            </header>
-
-            <article class="card admin-acl-panel admin-acl-table-panel shadow-sm">
-                <div class="card-body p-0 d-flex flex-column">
-                    <div class="admin-acl-panel-head px-3 px-lg-4 py-3">
-                        <h5 class="admin-acl-panel-title mb-1">{{ $t('admin.acl.header') }}</h5>
-                        <p class="small text-secondary mb-0">{{ $t('admin.acl.tablehint') }}</p>
-                    </div>
-
-                    <div class="table-responsive admin-acl-table-wrap">
-                        <table class="table align-middle mb-0 admin-acl-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="col-1">#</th>
-                                    <th scope="col" class="col-3">{{ $t('admin.acl.view') }}</th>
-                                    <th scope="col" class="col-2">{{ $t('admin.acl.status') }}</th>
-                                    <th scope="col" class="col-4">{{ $t('admin.acl.groupsallow') }}</th>
-                                    <th scope="col" class="col-2 text-end">{{ $t('admin.acl.actions') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody class="table-group-divider">
-                                <tr v-if="viewsList.length === 0">
-                                    <td colspan="5" class="text-center text-secondary py-4">-</td>
-                                </tr>
-                                <tr v-for="view in viewsList" :key="view.id">
-                                    <th scope="row">{{ view.id }}</th>
-                                    <td>{{ view.name }}</td>
-                                    <td>
-                                        <span class="badge rounded-pill"
-                                            :class="view.protected ? 'text-bg-success' : 'text-bg-secondary'">
-                                            <i
-                                                :class="view.protected ? 'bi bi-lock-fill me-1' : 'bi bi-unlock me-1'"></i>
-                                            {{ view.protected ? $t('admin.acl.protected') : $t('admin.acl.public') }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <template v-if="getAclGroupIds(view.id).length">
-                                            <span v-for="gid in getAclGroupIds(view.id)" :key="gid"
-                                                class="badge rounded-pill me-1 mb-1"
-                                                :class="gid === 1 ? 'text-bg-primary' : 'text-bg-success'">
-                                                {{ getGroupName(gid) }}
-                                            </span>
-                                        </template>
-                                        <span v-else class="text-secondary">-</span>
-                                    </td>
-                                    <td class="text-end">
-                                        <button type="button" class="btn btn-outline-primary btn-sm me-1"
-                                            :title="$t('admin.acl.toggleprotection')" @click="ToggleProtection(view)">
-                                            <i :class="view.protected ? 'bi bi-unlock' : 'bi bi-lock-fill'"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-outline-success btn-sm"
-                                            :title="$t('admin.acl.allowgroups')" @click="openAclModal(view)"
-                                            data-bs-toggle="modal" data-bs-target="#ChangeGroups">
-                                            <i class="bi bi-people-fill"></i>
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="adm-filters" role="group" :aria-label="$t('admin.acl.status')">
+                    <button v-for="filter in statusFilters" :key="filter.id" type="button"
+                        :class="{ 'is-active': statusFilter === filter.id }" @click="statusFilter = filter.id">
+                        {{ $t(filter.labelKey) }}
+                        <span class="adm-count">{{ filter.count }}</span>
+                    </button>
                 </div>
-            </article>
-        </div>
-    </section>
+            </template>
 
-    <div class="modal fade" id="ChangeGroups" tabindex="-1" aria-labelledby="aclGroupsLabel" aria-hidden="true">
-        <div class="modal-dialog">
+            <div v-if="filteredViews.length === 0" class="adm-empty">
+                <span class="adm-empty-icon"><i class="bi bi-shield-slash" aria-hidden="true"></i></span>
+                <p class="adm-empty-title">{{ $t('admin.acl.empty') }}</p>
+            </div>
+
+            <div v-else class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ $t('admin.acl.view') }}</th>
+                            <th scope="col">{{ $t('admin.acl.status') }}</th>
+                            <th scope="col">{{ $t('admin.acl.groupsallow') }}</th>
+                            <th scope="col" class="is-end">{{ $t('admin.acl.actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="view in filteredViews" :key="view.id">
+                            <td>
+                                <div class="adm-identity">
+                                    <span class="adm-avatar is-square" :style="{ '--adm-h': hueOf(view.name) }"
+                                        aria-hidden="true"><i class="bi bi-grid-1x2-fill"></i></span>
+                                    <div class="min-w-0">
+                                        <span class="adm-identity-name">{{ view.name }}</span>
+                                        <span class="adm-identity-meta">ID {{ view.id }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <label class="adm-switch" :title="$t('admin.acl.toggleprotection')">
+                                    <input type="checkbox" role="switch" :checked="view.protected"
+                                        @change="ToggleProtection(view, $event)">
+                                    <span class="adm-switch-track"></span>
+                                    <span class="adm-switch-label">
+                                        <i :class="view.protected ? 'bi bi-lock-fill' : 'bi bi-unlock'"
+                                            aria-hidden="true"></i>
+                                        {{ view.protected ? $t('admin.acl.protected') : $t('admin.acl.public') }}
+                                    </span>
+                                </label>
+                            </td>
+                            <td>
+                                <div v-if="getAclGroupIds(view.id).length" class="adm-chips"
+                                    :class="{ 'opacity-50': !view.protected }">
+                                    <span v-for="gid in getAclGroupIds(view.id)" :key="gid" class="adm-chip"
+                                        :style="{ '--adm-h': hueOf(getGroupName(gid)) }">
+                                        {{ getGroupName(gid) }}
+                                    </span>
+                                </div>
+                                <span v-else class="adm-none">{{ $t('admin.acl.nogroup') }}</span>
+                            </td>
+                            <td class="is-end">
+                                <button type="button" class="adm-btn is-soft" @click="openAclModal(view)"
+                                    data-bs-toggle="modal" data-bs-target="#ChangeGroups">
+                                    <i class="bi bi-people-fill"></i>{{ $t('admin.acl.groups') }}
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </AdminCard>
+    </AdminPage>
+
+    <!-- Groupes autorisés : chaque bascule est enregistrée aussitôt -->
+    <div class="modal fade adm-modal" id="ChangeGroups" tabindex="-1" aria-labelledby="aclGroupsLabel"
+        aria-hidden="true" :style="{ '--adm-c': section.color }">
+        <div class="modal-dialog modal-dialog-centered">
             <div v-if="ViewAction" class="modal-content">
                 <div class="modal-header">
-                    <h1 class="modal-title fs-5" id="aclGroupsLabel">{{ $t('admin.acl.view') }} : {{ ViewAction.name }}
-                    </h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <span class="adm-modal-icon"><i class="bi bi-people-fill" aria-hidden="true"></i></span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title" id="aclGroupsLabel">{{ $t('admin.acl.groupsallow') }}</h2>
+                        <p class="adm-modal-sub">{{ ViewAction.name }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        :aria-label="$t('global.close')"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-3 d-flex flex-wrap gap-2">
-                        <span class="badge rounded-pill"
-                            :class="ViewAction.protected ? 'text-bg-success' : 'text-bg-secondary'">
-                            {{ ViewAction.protected ? $t('admin.acl.protected') : $t('admin.acl.public') }}
-                        </span>
-                        <span v-for="group in selectedViewGroups" :key="group.id"
-                            class="badge rounded-pill text-bg-secondary">
+                    <p v-if="!ViewAction.protected" class="adm-note">
+                        <i class="bi bi-unlock-fill" aria-hidden="true"></i>
+                        <span>{{ $t('admin.acl.publicNote') }}</span>
+                    </p>
+                    <div v-if="groupsList.length" class="adm-toggles">
+                        <button v-for="group in groupsList" :key="group.id" type="button" class="adm-toggle"
+                            :class="{ 'is-active': isGroupAllowed(ViewAction.id, group.id) }"
+                            :style="{ '--adm-h': hueOf(group.name) }"
+                            :aria-pressed="isGroupAllowed(ViewAction.id, group.id)" @click="toggleGroup(group.id)">
+                            <i :class="isGroupAllowed(ViewAction.id, group.id) ? 'bi bi-check-circle-fill' : 'bi bi-circle'"
+                                aria-hidden="true"></i>
                             {{ group.name }}
-                        </span>
-                    </div>
-
-                    <div v-if="groupsList.length" class="mt-2">
-                        <h6 class="mb-3">{{ $t('admin.acl.groupsallow') }}</h6>
-                        <div v-for="group in groupsList" :key="group.id" class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" :id="'groupCheckbox_' + group.id"
-                                :checked="isGroupAllowed(ViewAction.id, group.id)" @change="toggleGroup(group.id)">
-                            <label class="form-check-label" :for="'groupCheckbox_' + group.id">{{ group.name }}</label>
-                        </div>
+                        </button>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ $t('global.cancel')
-                        }}</button>
+                    <button type="button" class="adm-btn is-primary" data-bs-dismiss="modal">
+                        {{ $t('global.close') }}
+                    </button>
                 </div>
             </div>
         </div>

@@ -3,6 +3,9 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Modal } from 'bootstrap';
 import axios from 'axios';
 import ApiTokenCreateModal from '@/components/ApiTokenCreateModal.vue';
+import AdminCard from '@/components/admin/ui/AdminCard.vue';
+import { TONES } from '@/components/admin/ui/tones.js';
+import { hueOf } from '@/components/admin/ui/identity.js';
 
 const props = defineProps({
     // 'self' : les jetons de l'utilisateur connecté, avec création.
@@ -89,25 +92,33 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div>
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-            <p class="mb-0 small text-secondary">
-                {{ isAdmin ? $t('apitokens.adminHint') : $t('apitokens.hint') }}
-            </p>
-            <div v-if="!isAdmin" class="d-flex flex-wrap gap-2">
-                <RouterLink :to="{ name: 'apidocs' }" class="btn btn-outline-secondary">
-                    <i class="bi bi-braces me-1"></i>{{ $t('apidocs.link') }}
-                </RouterLink>
-                <button type="button" class="btn btn-outline-primary" @click="createModal?.open()">
-                    <i class="bi bi-plus-lg me-1"></i>{{ $t('apitokens.create.button') }}
-                </button>
-            </div>
+    <!-- Carte complète : s'insère telle quelle dans « Mon compte » et dans l'administration. -->
+    <AdminCard :title="isAdmin ? '' : $t('apitokens.header')" :hint="isAdmin ? '' : $t('apitokens.hint')" flush>
+        <template v-if="!isAdmin" #tools>
+            <RouterLink :to="{ name: 'apidocs' }" class="adm-btn is-plain">
+                <i class="bi bi-braces"></i>{{ $t('apidocs.link') }}
+            </RouterLink>
+            <button type="button" class="adm-btn is-primary" @click="createModal?.open()">
+                <i class="bi bi-plus-lg"></i>{{ $t('apitokens.create.button') }}
+            </button>
+        </template>
+
+        <div v-if="loadError" class="adm-banner is-danger m-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <span>{{ loadError }}</span>
         </div>
 
-        <div v-if="loadError" class="alert alert-danger py-2" role="alert">{{ loadError }}</div>
+        <div v-if="isLoading" class="adm-empty">
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+        </div>
 
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
+        <div v-else-if="tokens.length === 0" class="adm-empty">
+            <span class="adm-empty-icon"><i class="bi bi-key" aria-hidden="true"></i></span>
+            <p class="adm-empty-text">{{ $t('apitokens.empty') }}</p>
+        </div>
+
+        <div v-else class="adm-table-wrap">
+            <table class="adm-table">
                 <thead>
                     <tr>
                         <th scope="col">{{ $t('apitokens.name') }}</th>
@@ -115,44 +126,44 @@ onBeforeUnmount(() => {
                         <th scope="col">{{ $t('apitokens.scope') }}</th>
                         <th scope="col">{{ $t('apitokens.expiration') }}</th>
                         <th scope="col">{{ $t('apitokens.lastUsed') }}</th>
-                        <th scope="col" class="text-end">{{ $t('admin.users.actions') }}</th>
+                        <th scope="col" class="is-end">{{ $t('admin.users.actions') }}</th>
                     </tr>
                 </thead>
-                <tbody class="table-group-divider">
-                    <tr v-if="isLoading">
-                        <td :colspan="isAdmin ? 6 : 5" class="text-center py-4">
-                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                        </td>
-                    </tr>
-                    <tr v-else-if="tokens.length === 0">
-                        <td :colspan="isAdmin ? 6 : 5" class="text-center text-secondary py-4">
-                            {{ $t('apitokens.empty') }}
-                        </td>
-                    </tr>
-                    <tr v-for="token in tokens" v-else :key="token.id" :class="{ 'text-secondary': isExpired(token) }">
+                <tbody>
+                    <tr v-for="token in tokens" :key="token.id">
                         <td>
-                            <div class="fw-semibold">{{ token.name }}</div>
-                            <code class="small">{{ token.prefix }}…</code>
+                            <div class="adm-identity">
+                                <span class="adm-avatar is-square" :style="{ '--adm-h': hueOf(token.name) }"
+                                    aria-hidden="true"><i class="bi bi-key-fill"></i></span>
+                                <span>
+                                    <span class="adm-identity-name">{{ token.name }}</span>
+                                    <span class="adm-identity-meta adm-mono">{{ token.prefix }}…</span>
+                                </span>
+                            </div>
                         </td>
                         <td v-if="isAdmin">{{ token.user_name || `#${token.user}` }}</td>
                         <td>
-                            <span class="badge rounded-pill"
-                                :class="token.scope === 'write' ? 'text-bg-warning' : 'text-bg-info'">
-                                {{ $t(`apitokens.scopes.${token.scope}`) }}
+                            <span class="adm-pill"
+                                :style="{ '--adm-c': token.scope === 'write' ? TONES.warn : TONES.info }">
+                                <i :class="token.scope === 'write' ? 'bi bi-pencil-fill' : 'bi bi-eye-fill'"
+                                    aria-hidden="true"></i>{{ $t(`apitokens.scopes.${token.scope}`) }}
                             </span>
                         </td>
                         <td>
-                            <span v-if="!token.expires_at">{{ $t('apitokens.expirations.never') }}</span>
-                            <span v-else-if="isExpired(token)" class="badge text-bg-secondary">
-                                {{ $t('apitokens.expired') }}
+                            <span v-if="!token.expires_at" class="adm-none">{{ $t('apitokens.expirations.never') }}</span>
+                            <span v-else-if="isExpired(token)" class="adm-pill" :style="{ '--adm-c': TONES.danger }">
+                                <i class="bi bi-clock-history" aria-hidden="true"></i>{{ $t('apitokens.expired') }}
                             </span>
                             <span v-else>{{ formatDate(token.expires_at) }}</span>
                         </td>
-                        <td>{{ token.last_used_at ? formatDate(token.last_used_at) : $t('apitokens.neverUsed') }}</td>
-                        <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-danger" @click="askRevoke(token)"
-                                :title="$t('apitokens.revoke.button')">
-                                <i class="bi bi-trash"></i>
+                        <td>
+                            <span v-if="token.last_used_at">{{ formatDate(token.last_used_at) }}</span>
+                            <span v-else class="adm-none">{{ $t('apitokens.neverUsed') }}</span>
+                        </td>
+                        <td class="is-end">
+                            <button type="button" class="adm-action is-danger" :title="$t('apitokens.revoke.button')"
+                                :aria-label="$t('apitokens.revoke.button')" @click="askRevoke(token)">
+                                <i class="bi bi-trash3"></i>
                             </button>
                         </td>
                     </tr>
@@ -162,34 +173,37 @@ onBeforeUnmount(() => {
 
         <ApiTokenCreateModal v-if="!isAdmin" ref="createModal" @created="fetchTokens" />
 
-        <div ref="revokeElement" class="modal fade" tabindex="-1" aria-labelledby="apiTokenRevokeTitle"
-            aria-hidden="true">
+        <div ref="revokeElement" class="modal fade adm-modal is-danger" tabindex="-1"
+            aria-labelledby="apiTokenRevokeTitle" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h1 id="apiTokenRevokeTitle" class="modal-title fs-5">{{ $t('apitokens.revoke.title') }}</h1>
+                        <span class="adm-modal-icon"><i class="bi bi-trash3-fill" aria-hidden="true"></i></span>
+                        <div class="flex-grow-1">
+                            <h2 id="apiTokenRevokeTitle" class="modal-title">{{ $t('apitokens.revoke.title') }}</h2>
+                            <p v-if="revokeTarget" class="adm-modal-sub">
+                                {{ revokeTarget.name }} · <span class="adm-mono">{{ revokeTarget.prefix }}…</span>
+                                <span v-if="isAdmin && revokeTarget.user_name"> · {{ revokeTarget.user_name }}</span>
+                            </p>
+                        </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"
                             :aria-label="$t('global.close')"></button>
                     </div>
                     <div class="modal-body">
-                        <p class="mb-1">{{ $t('apitokens.revoke.text') }}</p>
-                        <p v-if="revokeTarget" class="mb-0 fw-semibold">
-                            {{ revokeTarget.name }} <code>{{ revokeTarget.prefix }}…</code>
-                            <span v-if="isAdmin && revokeTarget.user_name"> ({{ revokeTarget.user_name }})</span>
-                        </p>
+                        <p class="mb-0">{{ $t('apitokens.revoke.text') }}</p>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <button type="button" class="adm-btn is-plain" data-bs-dismiss="modal">
                             {{ $t('global.cancel') }}
                         </button>
-                        <button type="button" class="btn btn-danger" :disabled="isRevoking" @click="confirmRevoke">
-                            <span v-if="isRevoking" class="spinner-border spinner-border-sm me-2" role="status"
+                        <button type="button" class="adm-btn is-danger" :disabled="isRevoking" @click="confirmRevoke">
+                            <span v-if="isRevoking" class="spinner-border spinner-border-sm" role="status"
                                 aria-hidden="true"></span>
-                            {{ $t('apitokens.revoke.button') }}
+                            <i v-else class="bi bi-trash3"></i>{{ $t('apitokens.revoke.button') }}
                         </button>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </AdminCard>
 </template>

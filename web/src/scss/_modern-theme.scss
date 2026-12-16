@@ -500,19 +500,6 @@ div.dt-container {
    ============================================================ */
 
 /* --- Shared shape/shadow for ALL app cards --- */
-.admin-frame,
-.admin-nav-card,
-.admin-release-card,
-.admin-global-page .admin-hero,
-.admin-global-page .admin-panel,
-.admin-navbar-page .admin-navbar-hero,
-.admin-navbar-page .admin-navbar-panel,
-.admin-users-page .admin-users-hero,
-.admin-users-page .admin-users-panel,
-.admin-groups-page .admin-groups-hero,
-.admin-groups-page .admin-groups-panel,
-.admin-acl-page .admin-acl-hero,
-.admin-acl-page .admin-acl-panel,
 .admin-edit-page .admin-edit-hero,
 .admin-edit-page .admin-edit-panel,
 .admin-edit-item-page .admin-edit-item-hero,
@@ -536,14 +523,6 @@ div.dt-container {
 }
 
 /* --- Glass background only for panels (not heroes — they keep their gradient) --- */
-.admin-frame,
-.admin-nav-card,
-.admin-release-card,
-.admin-global-page .admin-panel,
-.admin-navbar-page .admin-navbar-panel,
-.admin-users-page .admin-users-panel,
-.admin-groups-page .admin-groups-panel,
-.admin-acl-page .admin-acl-panel,
 .admin-edit-page .admin-edit-panel,
 .admin-edit-item-page .admin-edit-item-panel,
 .admin-edit-item-page .admin-edit-item-side .card,
@@ -556,7 +535,6 @@ div.dt-container {
 }
 
 /* --- Panel heads & card-headers: accent bar + glass background --- */
-.admin-frame-header,
 .admin-edit-item-page .admin-edit-item-panel-head,
 .admin-edit-item-page .admin-edit-item-panel .card-header,
 .admin-edit-item-page .admin-edit-item-side .card-header,
@@ -580,25 +558,8 @@ div.dt-container {
   }
 }
 
-/* L'en-tête centré du shell admin n'a pas de barre latérale */
-.admin-frame-header {
-  padding-left: 0 !important;
-  &::before {
-    display: none;
-  }
-}
 
 /* --- Inputs focus: cohérent avec le style moderne --- */
-.admin-global-page .form-control:focus,
-.admin-global-page .form-select:focus,
-.admin-navbar-page .form-control:focus,
-.admin-navbar-page .form-select:focus,
-.admin-users-page .form-control:focus,
-.admin-users-page .form-select:focus,
-.admin-groups-page .form-control:focus,
-.admin-groups-page .form-select:focus,
-.admin-acl-page .form-control:focus,
-.admin-acl-page .form-select:focus,
 .admin-edit-item-page .form-control:focus,
 .admin-edit-item-page .form-select:focus,
 .admin-edit-source-page .form-control:focus,
@@ -613,14 +574,6 @@ div.dt-container {
 }
 
 /* Keep card-body backgrounds transparent to let the card glass background show through */
-.admin-panel .card-body,
-.admin-navbar-panel .card-body,
-.admin-users-panel .card-body,
-.admin-users-table-panel .card-body,
-.admin-groups-panel .card-body,
-.admin-groups-table-panel .card-body,
-.admin-acl-panel .card-body,
-.admin-acl-table-panel .card-body,
 .admin-edit-panel .card-body,
 .admin-edit-item-panel .card-body,
 .admin-edit-item-side .card-body,
@@ -648,7 +601,6 @@ div.dt-container {
 }
 
 /* Improve readability of secondary/grey texts on glass backgrounds */
-.admin-navbar-panel,
 .admin-edit-panel,
 .admin-edit-item-panel,
 .admin-edit-source-panel,

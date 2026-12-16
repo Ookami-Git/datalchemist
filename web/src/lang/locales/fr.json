@@ -78,14 +78,27 @@
       "bg": "Arrière plan",
       "dark": "Sombre",
       "light": "Clair",
-      "defaultview": "Accueil"
+      "defaultview": "Accueil",
+      "colorStart": "Début",
+      "colorEnd": "Fin",
+      "subtitle": "Nom, page d'accueil, langue et arrière-plan de l'instance",
+      "identity": "Instance",
+      "identityHint": "Nom, accueil et langue par défaut",
+      "nameHelp": "Affiché dans la barre latérale.",
+      "defaultviewHelp": "Vue ouverte à l'arrivée sur l'application.",
+      "langHelp": "Langue par défaut de l'interface.",
+      "bgHelp": "Dégradé affiché derrière l'application, pour chaque thème"
     },
     "navbar": {
       "header": "Barre de navigation",
       "subtitle": "Configurez la structure du menu et ses liens",
       "status": {
         "valid": "Le menu est prêt à être enregistré",
-        "invalid": "Le menu contient des erreurs"
+        "invalid": "Le menu contient des erreurs",
+        "saved": "Menu enregistré",
+        "incomplete": "{count} entrée(s) incomplète(s)",
+        "incompleteEntry": "Libellé ou destination manquant",
+        "entries": "Entrées"
       },
       "editor": {
         "title": "Éditeur de navigation",
@@ -129,7 +142,8 @@
         "icon": "Icône",
         "divider": "Séparateur",
         "external": "Lien externe",
-        "newtab": "Ouvrir dans un nouvel onglet"
+        "newtab": "Ouvrir dans un nouvel onglet",
+        "iconHelp": "Cliquez sur une icône pour la choisir. Une classe CSS peut aussi être saisie directement. Catalogues en ligne :"
       },
       "submenu": {
         "title": "Sous-menu"
@@ -166,6 +180,13 @@
         "req-string": "La valeur doit être de type texte",
         "subitems": "L'imbrication de \"subitems\" n'est pas supportée",
         "unknown-key": "La clé suivante n'est pas supportée"
+      },
+      "config": {
+        "title": "Entrée sélectionnée",
+        "help": "Type, libellé, icône et destination",
+        "noSelection": "Sélectionnez une entrée dans l'arbre pour la configurer.",
+        "dividerHelp": "Un séparateur trace une ligne entre deux rubriques du menu.",
+        "submenuHelp": "Un sous-menu regroupe des liens : ajoutez-les avec le bouton « + » de sa ligne, ou glissez-y des liens existants."
       }
     },
     "users": {
@@ -189,7 +210,18 @@
       "password": "Mot de passe",
       "askdelete": "Êtes-vous sûr de vouloir supprimer l'utilisateur",
       "gitlab": "GitLab",
-      "externalhint": "Ce compte est servi par le connecteur GitLab : son type et ses groupes liés sont gérés par le connecteur."
+      "externalhint": "Ce compte est servi par le connecteur GitLab : son type et ses groupes liés sont gérés par le connecteur.",
+      "new": "Nouvel utilisateur",
+      "search": "Rechercher un utilisateur ou un groupe",
+      "noresult": "Aucun utilisateur ne correspond à la recherche.",
+      "you": "Vous",
+      "all": "Tous",
+      "empty": "Aucun utilisateur",
+      "localHint": "Mot de passe géré dans Datalchemist",
+      "ldapHint": "Authentifié par l'annuaire LDAP",
+      "passwordKeep": "Laissez vide pour conserver le mot de passe actuel.",
+      "groupsSelf": "Vous ne pouvez pas modifier vos propres groupes.",
+      "deleteWarning": "Ses rôles et ses jetons API seront supprimés. Cette action est définitive."
     },
     "groups": {
       "header": "Groupes",
@@ -218,7 +250,12 @@
         "gitlabId": "Identifiant",
         "gitlabIdPlaceholder": "45",
         "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API."
-      }
+      },
+      "new": "Nouveau groupe",
+      "search": "Rechercher un groupe",
+      "noresult": "Aucun groupe ne correspond à la recherche.",
+      "members": "Membres",
+      "empty": "Aucun groupe"
     },
     "acl": {
       "header": "Contrôle d'accès",
@@ -233,7 +270,14 @@
       "protected": "Protégée",
       "public": "Publique",
       "toggleprotection": "Activer ou désactiver la protection",
-      "allowgroups": "Autoriser des groupes"
+      "allowgroups": "Autoriser des groupes",
+      "search": "Rechercher une vue",
+      "all": "Toutes",
+      "publiccount": "Publiques",
+      "empty": "Aucune vue",
+      "nogroup": "Aucun groupe autorisé",
+      "groups": "Groupes",
+      "publicNote": "Cette vue est publique : les groupes choisis ne s'appliqueront qu'une fois la protection activée."
     },
     "connectors": {
       "header": "Connecteurs",
@@ -272,7 +316,13 @@
           "unchanged": "Inchangé (laisser vide pour conserver)",
           "clear": "Effacer",
           "notSet": "Non renseigné",
-          "set": "Renseigné"
+          "set": "Renseigné",
+          "groups": {
+            "repo": "Dépôt",
+            "auth": "Authentification",
+            "sync": "Synchronisation",
+            "secrets": "Chiffrement des secrets"
+          }
         },
         "actions": {
           "test": "Tester la connexion",
@@ -338,7 +388,8 @@
       },
       "list": {
         "open": "Ouvrir",
-        "notConfigured": "Non configuré"
+        "notConfigured": "Non configuré",
+        "active": "Actifs"
       },
       "gitlab": {
         "cardTitle": "Authentification GitLab",
@@ -371,7 +422,12 @@
           "unchanged": "Inchangé (laisser vide pour conserver)",
           "clear": "Effacer",
           "notSet": "Non renseigné",
-          "set": "Renseigné"
+          "set": "Renseigné",
+          "groups": {
+            "application": "Application GitLab",
+            "callback": "Adresse de retour",
+            "groups": "Groupes"
+          }
         },
         "levels": {
           "0": "Toute appartenance",
@@ -424,7 +480,11 @@
           "login": "Champ de l'identifiant",
           "user": "Utilisateur",
           "password": "Mot de passe",
-          "bindHelp": "Compte utilisé pour rechercher les utilisateurs dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme."
+          "bindHelp": "Compte utilisé pour rechercher les utilisateurs dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme.",
+          "groups": {
+            "server": "Serveur",
+            "search": "Recherche des comptes"
+          }
         },
         "actions": {
           "test": "Tester la connexion",
@@ -448,6 +508,23 @@
           "reachable": "Annuaire joignable"
         }
       }
+    },
+    "nav": {
+      "instance": "Instance",
+      "access": "Accès",
+      "integrations": "Intégrations"
+    },
+    "icons": {
+      "browse": "Parcourir",
+      "search": "Rechercher une icône (en anglais : home, chart, user…)",
+      "all": "Toutes",
+      "bootstrap": "Bootstrap",
+      "fontAwesome": "Font Awesome",
+      "loading": "Chargement des icônes…",
+      "error": "Le catalogue d'icônes n'a pas pu être chargé.",
+      "none": "Aucune icône pour « {query} ».",
+      "count": "{shown} sur {total} icônes",
+      "more": "Afficher plus"
     }
   },
   "edit": {
@@ -900,7 +977,6 @@
   "apitokens": {
     "header": "Tokens API",
     "hint": "Un token agit avec vos droits sur l'API (en-tête Authorization: Bearer). Il ne peut ni gérer les tokens ni changer votre mot de passe.",
-    "adminHint": "Tokens de tous les utilisateurs. Révoquer un token coupe immédiatement son accès.",
     "adminSubtitle": "Consultez et révoquez les tokens API des utilisateurs",
     "name": "Nom",
     "owner": "Utilisateur",
