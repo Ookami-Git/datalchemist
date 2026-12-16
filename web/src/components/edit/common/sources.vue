@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, inject, onMounted } from "vue";
 import axios from 'axios';
+import { useI18n } from 'vue-i18n';
 import SourcePreviewModal from './SourcePreviewModal.vue';
 import GetVariablesConfig from './GetVariablesConfig.vue';
 import { extractGetVariableNames, valuesForGetVariables } from '@/utils/getVariables.js';
@@ -8,11 +9,36 @@ import { extractGetVariableNames, valuesForGetVariables } from '@/utils/getVaria
 const props = defineProps({
   typeSource: String,
   parentId: [String, Number],
+  // L'écran sait insérer un jeton au curseur de son éditeur.
+  canInsert: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['source-change']);
+const emit = defineEmits(['source-change', 'insert']);
+
+// Mêmes icônes que la liste des sources de l'accueil d'édition.
+const SOURCE_ICONS = {
+  file: 'bi bi-file-earmark-text-fill',
+  url: 'bi bi-globe2',
+  database: 'bi bi-database-fill',
+  text: 'bi bi-blockquote-left',
+  execute: 'bi bi-terminal-fill',
+};
+const sourceIcon = (id) => SOURCE_ICONS[getSourceDetail(id)?.config?.src] || 'bi bi-plug-fill';
+
+// Sources dont les variables GET sont dépliées.
+const openGetIds = ref([]);
+const isGetOpen = (id) => openGetIds.value.includes(id);
+const toggleGet = (id) => {
+  openGetIds.value = isGetOpen(id) ? openGetIds.value.filter((entry) => entry !== id) : [...openGetIds.value, id];
+};
+
+const tokensOf = (item) => [
+  { key: `sid-${item.id}`, text: getSourceIdToken(item) },
+  { key: `sn-${item.id}`, text: getSourceNameToken(item) },
+];
 
 const apiUrl = inject('apiUrl');
+const { t } = useI18n();
 
 const previewSourceId = ref(null)
 const previewSourceName = ref('')
@@ -92,7 +118,7 @@ async function loadSourceDetail(source) {
       config: {},
       getVariables: [],
       saving: false,
-      error: 'Impossible de charger la configuration GET.',
+      error: t('edit.linked_sources.get_load_error'),
       saved: false
     });
     console.error('Unable to load source detail', error);
@@ -149,7 +175,7 @@ async function saveSourceGetDefaults(source) {
     setSourceDetail(source.id, {
       ...detail,
       saving: false,
-      error: 'Erreur de sauvegarde des variables GET.',
+      error: t('edit.linked_sources.get_save_error'),
       saved: false
     });
     console.error('Unable to save source GET defaults', error);
@@ -207,7 +233,7 @@ const addItem = async () => {
   if (index > -1) {
     availableSources.value.splice(index, 1);
   }
-  selectedSource.value = availableSources.value[0] || '';
+  selectedSource.value = '';
   emit('source-change');
 };
 
@@ -256,7 +282,7 @@ const fetchSources = async () => {
     sortById(availableSources.value);
     sortById(activeSources.value);
     await loadActiveSourceDetails();
-    selectedSource.value = availableSources.value[0] || '';
+    selectedSource.value = '';
   } catch (error) {
     console.error(`Erreur lors de la récupération des objets`, error);
   }
@@ -305,114 +331,110 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="card edit-item-sources-card">
-    <div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">
-      <span class="fw-semibold">
-        <i class="bi bi-diagram-3-fill me-1"></i>{{ $t('edit.sources') }}
-      </span>
-      <a v-if="props.typeSource === 'item'" class="btn btn-outline-primary btn-sm"
-        :href="`${apiUrl}/data/${props.typeSource}/${props.parentId}`" target="_blank">
-        <i class="bi bi-eye-fill me-1"></i>{{ $t('global.preview') }}
-      </a>
-    </div>
-
-    <div class="card-body p-3">
-      <div class="input-group input-group-sm mb-3">
-        <button type="button" class="btn btn-success" @click="addItem"
-          :disabled="!selectedSource || !hasAvailableSources">
-          {{ $t('edit.add') }}
-        </button>
-        <select class="form-select" v-model="selectedSource" :disabled="!hasAvailableSources">
-          <option :value="''" disabled># -</option>
-          <option v-for="item in availableSources" :key="item.id" :value="item">#{{ item.id }} : {{ item.name }}
-          </option>
-        </select>
+  <section class="adm-card edit-item-sources-card">
+    <header class="adm-card-head">
+      <div>
+        <h2 class="adm-card-title">
+          {{ $t('edit.sources') }}
+          <span class="adm-count">{{ activeSources.length }}</span>
+        </h2>
       </div>
+      <div v-if="props.typeSource === 'item'" class="adm-card-tools adm-toolbar-end">
+        <a class="adm-btn" :href="`${apiUrl}/data/${props.typeSource}/${props.parentId}`" target="_blank"
+          :title="$t('edit.linked_sources.raw_data_hint')">
+          <i class="bi bi-braces" aria-hidden="true"></i>{{ $t('edit.linked_sources.raw_data') }}
+        </a>
+      </div>
+    </header>
 
-      <div v-if="!hasActiveSources" class="text-secondary py-2">-</div>
+    <div class="adm-card-body is-flush">
+      <p v-if="!hasActiveSources" class="lsrc-empty">{{ $t('edit.linked_sources.none') }}</p>
 
-      <div v-else class="d-flex flex-column gap-2">
-        <article v-for="(item, index) in activeSources" :key="item.id" class="edit-item-source-entry">
-          <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-            <button type="button" class="btn btn-outline-primary btn-sm" @click="openSourcePreview(item.id, item.name)">
-              <i class="bi bi-eye-fill me-1"></i>{{ item.name }}
+      <ul v-else class="lsrc-list">
+        <li v-for="(item, index) in activeSources" :key="item.id" class="lsrc">
+          <div class="lsrc-head">
+            <span class="lsrc-icon"><i :class="sourceIcon(item.id)" aria-hidden="true"></i></span>
+            <button type="button" class="lsrc-name" :title="$t('edit.linked_sources.preview')"
+              @click="openSourcePreview(item.id, item.name)">
+              <span>{{ item.name }}</span>
+              <small>#{{ item.id }}</small>
             </button>
-            <button type="button" class="btn btn-outline-danger btn-sm" @click="removeItem(index)">{{
-              $t('global.remove') }}</button>
-          </div>
-          <div class="edit-item-source-vars mt-2">
-            <div class="edit-item-source-token-block">
-              <code :title="getSourceIdToken(item)">{{ getSourceIdToken(item) }}</code>
-              <button type="button" class="btn btn-outline-secondary btn-sm edit-item-source-copy"
-                :title="$t('global.copy')" @click="copySourceToken(`sid-${item.id}`, getSourceIdToken(item))">
-                <i :class="copiedTokenKey === `sid-${item.id}` ? 'bi bi-check2' : 'bi bi-clipboard'"></i>
-                <span class="visually-hidden">{{ copiedTokenKey === `sid-${item.id}` ? $t('global.copied') :
-                  $t('global.copy') }}</span>
+            <div class="lsrc-actions">
+              <button type="button" class="adm-action" :title="$t('edit.linked_sources.preview')"
+                :aria-label="$t('edit.linked_sources.preview')" @click="openSourcePreview(item.id, item.name)">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+              <RouterLink class="adm-action" :to="{ name: 'editsource', params: { sourceid: item.id } }" target="_blank"
+                :title="$t('edit.linked_sources.open')" :aria-label="$t('edit.linked_sources.open')">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+              </RouterLink>
+              <button type="button" class="adm-action is-danger" :title="$t('edit.linked_sources.unlink')"
+                :aria-label="$t('edit.linked_sources.unlink')" @click="removeItem(index)">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
               </button>
             </div>
+          </div>
 
-            <div class="edit-item-source-token-block">
-              <code :title="getSourceNameToken(item)">{{ getSourceNameToken(item) }}</code>
-              <button type="button" class="btn btn-outline-secondary btn-sm edit-item-source-copy"
-                :title="$t('global.copy')" @click="copySourceToken(`sn-${item.id}`, getSourceNameToken(item))">
-                <i :class="copiedTokenKey === `sn-${item.id}` ? 'bi bi-check2' : 'bi bi-clipboard'"></i>
-                <span class="visually-hidden">{{ copiedTokenKey === `sn-${item.id}` ? $t('global.copied') :
-                  $t('global.copy') }}</span>
+          <div class="lsrc-tokens">
+            <div v-for="token in tokensOf(item)" :key="token.key" class="lsrc-token">
+              <button type="button" class="lsrc-token-code" :title="`${$t('global.copy')} : ${token.text}`"
+                @click="copySourceToken(token.key, token.text)">
+                <code>{{ token.text }}</code>
+                <i :class="copiedTokenKey === token.key ? 'bi bi-check2' : 'bi bi-clipboard'" aria-hidden="true"></i>
+              </button>
+              <button v-if="canInsert" type="button" class="lsrc-token-insert" :title="$t('edit.help.insert')"
+                :aria-label="`${$t('edit.help.insert')} ${token.text}`" @click="emit('insert', { text: token.text, kind: null })">
+                <i class="bi bi-box-arrow-in-left" aria-hidden="true"></i>
               </button>
             </div>
           </div>
-          <div v-if="props.typeSource === 'item' && getSourceGetVariables(item.id).length" class="mt-2">
-            <button
-              class="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-between gap-2"
-              type="button"
-              data-bs-toggle="collapse"
-              :data-bs-target="`#source-item-get-${item.id}`"
-              aria-expanded="false"
-              :aria-controls="`source-item-get-${item.id}`"
-            >
-              <span class="d-flex align-items-center gap-2">
-                <i class="bi bi-braces text-primary" aria-hidden="true"></i>
-                <span>{{ $t('getVariables.source_title') }}</span>
-                <span class="badge text-bg-secondary">{{ getSourceGetVariables(item.id).length }}</span>
-              </span>
-              <i class="bi bi-caret-down-square-fill" aria-hidden="true"></i>
+
+          <template v-if="props.typeSource === 'item' && getSourceGetVariables(item.id).length">
+            <button type="button" class="lsrc-get-toggle" :aria-expanded="isGetOpen(item.id)" @click="toggleGet(item.id)">
+              <i class="bi bi-sliders" aria-hidden="true"></i>
+              {{ $t('getVariables.source_title') }}
+              <span class="adm-count">{{ getSourceGetVariables(item.id).length }}</span>
+              <i :class="isGetOpen(item.id) ? 'bi bi-chevron-up' : 'bi bi-chevron-down'" aria-hidden="true"></i>
             </button>
-            <div :id="`source-item-get-${item.id}`" class="collapse">
+            <div v-if="isGetOpen(item.id)" class="lsrc-get">
+              <p class="adm-help">{{ $t('getVariables.source_help') }}</p>
               <GetVariablesConfig
-                class="mt-2"
+                bare
                 :model-value="getSourceGetDefaults(item.id)"
                 :variable-names="getSourceGetVariables(item.id)"
-                :title="$t('getVariables.source_title')"
-                :help="$t('getVariables.source_help')"
                 :input-id-prefix="`item-source-get-${item.id}`"
                 @update:model-value="updateSourceGetDefaults(item, $event)"
                 @submit="saveSourceGetDefaults(item)"
               />
-              <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+              <div class="lsrc-get-foot">
                 <small v-if="getSourceDetail(item.id)?.error" class="text-danger">
                   {{ getSourceDetail(item.id).error }}
                 </small>
                 <small v-else-if="getSourceDetail(item.id)?.saved" class="text-success">
-                  Sauvegardé
+                  <i class="bi bi-check2" aria-hidden="true"></i> {{ $t('edit.state.saved') }}
                 </small>
-                <span v-else></span>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  :disabled="getSourceDetail(item.id)?.saving"
-                  @click="saveSourceGetDefaults(item)"
-                >
-                  <span v-if="getSourceDetail(item.id)?.saving" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-                  <i v-else class="bi bi-save me-1" aria-hidden="true"></i>
-                  {{ $t('save.label') }}
+                <button type="button" class="adm-btn is-soft" :disabled="getSourceDetail(item.id)?.saving"
+                  @click="saveSourceGetDefaults(item)">
+                  <i class="bi bi-save" aria-hidden="true"></i>{{ $t('save.label') }}
                 </button>
               </div>
             </div>
-          </div>
-        </article>
+          </template>
+        </li>
+      </ul>
+
+      <div class="lsrc-add">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        <select v-model="selectedSource" class="adm-input" :disabled="!hasAvailableSources"
+          :aria-label="$t('edit.linked_sources.pick')" @change="addItem">
+          <option :value="''" disabled>
+            {{ hasAvailableSources ? $t('edit.linked_sources.pick') : $t('edit.linked_sources.all_linked') }}
+          </option>
+          <option v-for="item in availableSources" :key="item.id" :value="item">#{{ item.id }} : {{ item.name }}</option>
+        </select>
       </div>
     </div>
-  </div>
+  </section>
   <SourcePreviewModal
     :show="isPreviewOpen"
     :sourceId="previewSourceId"
@@ -421,3 +443,197 @@ onMounted(async () => {
     @close="isPreviewOpen = false"
   />
 </template>
+
+<style scoped>
+.lsrc-empty {
+  margin: 0;
+  padding: 1rem 1.15rem 0.25rem;
+  color: var(--adm-soft);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.lsrc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Une source liée : une ligne de la carte, pas un bloc dans la carte. */
+.lsrc {
+  padding: 0.8rem 1.15rem 0.9rem;
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.lsrc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.lsrc-icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: rgba(16, 185, 129, 0.14);
+  color: rgb(16, 185, 129);
+  font-size: 0.95rem;
+}
+
+.lsrc-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--adm-ink);
+  font-weight: 700;
+  text-align: left;
+}
+
+.lsrc-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lsrc-name:hover span {
+  color: rgb(16, 185, 129);
+  text-decoration: underline;
+}
+
+.lsrc-name small {
+  flex: 0 0 auto;
+  color: var(--adm-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.lsrc-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.lsrc-actions .adm-action {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.8rem;
+}
+
+.lsrc-tokens {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+}
+
+.lsrc-token {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.lsrc-token-code {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--adm-fill);
+  color: var(--adm-soft);
+  text-align: left;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.lsrc-token-code code {
+  overflow: hidden;
+  color: var(--adm-ink);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lsrc-token-code:hover,
+.lsrc-token-insert:hover {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: rgb(16, 185, 129);
+}
+
+.lsrc-token-insert {
+  flex: 0 0 auto;
+  width: 2rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--adm-fill);
+  color: var(--adm-soft);
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.lsrc-get-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--adm-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lsrc-get-toggle:hover {
+  color: var(--adm-ink);
+}
+
+.lsrc-get-toggle > .bi:last-child {
+  margin-left: auto;
+}
+
+.lsrc-get {
+  margin-top: 0.5rem;
+}
+
+.lsrc-get-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.lsrc-get-foot .adm-btn {
+  margin-left: auto;
+}
+
+/* Lier une source : choisir dans la liste suffit. */
+.lsrc-add {
+  position: relative;
+  padding: 0.8rem 1.15rem 1rem;
+}
+
+.lsrc-add > .bi {
+  position: absolute;
+  top: 50%;
+  left: 1.95rem;
+  color: var(--adm-soft);
+  transform: translateY(-58%);
+  pointer-events: none;
+}
+
+.lsrc-add .adm-input {
+  width: 100%;
+  padding-left: 2.2rem;
+}
+</style>

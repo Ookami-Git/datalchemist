@@ -23,7 +23,8 @@
       "fetch_items": "Erreur lors de la récupération des objets",
       "fetch_views": "Erreur lors de la récupération des vues",
       "fetch_secrets": "Erreur lors de la récupération des secrets"
-    }
+    },
+    "save_and_preview": "Enregistrer et prévisualiser"
   },
   "auth": {
     "message": "Veuillez saisir votre identifiant et mot de passe",
@@ -685,7 +686,36 @@
       "reset": "Réinitialiser les filtres"
     },
     "secrets_disabled_help": "La création et la modification des secrets sont désactivées sur cette instance.",
-    "error_unknown": "Erreur inconnue"
+    "error_unknown": "Erreur inconnue",
+    "rename": "Renommer",
+    "state": {
+      "saved": "Enregistré",
+      "modified": "Non enregistré"
+    },
+    "linked_sources": {
+      "pick": "Lier une source…",
+      "none": "Aucune source liée.",
+      "raw_data": "Données brutes",
+      "get_load_error": "Impossible de charger les variables GET de cette source.",
+      "get_save_error": "Impossible d'enregistrer les variables GET.",
+      "all_linked": "Toutes les sources sont déjà liées",
+      "preview": "Aperçu des données",
+      "open": "Ouvrir la source dans un nouvel onglet",
+      "unlink": "Délier cette source",
+      "raw_data_hint": "Données de toutes les sources liées, telles que l'objet les reçoit"
+    },
+    "save_shortcut": "Enregistrer (Ctrl+S)",
+    "help": {
+      "open": "Aide",
+      "hint": "Ouvrir l'aide-mémoire (F1)",
+      "title": "Aide-mémoire",
+      "search": "Rechercher une variable, un filtre, un exemple…",
+      "topics": "Rubriques",
+      "empty": "Aucun résultat pour « {query} ».",
+      "full_doc": "Documentation complète",
+      "insert": "Insérer",
+      "inserted": "Inséré"
+    }
   },
   "templateVariables": {
     "title": "Variables disponibles",
@@ -744,7 +774,9 @@
       "selected": "Template sélectionné",
       "change": "Changer de template",
       "convert_to_free": "Convertir en mode libre",
-      "convert_confirm": "Convertir cet objet en mode libre va générer le HTML et le JavaScript depuis le template actuel. Après sauvegarde, il ne sera plus possible de revenir au mode template. Continuer ?"
+      "convert_confirm": "Convertir cet objet en mode libre va générer le HTML et le JavaScript depuis le template actuel. Après sauvegarde, il ne sera plus possible de revenir au mode template. Continuer ?",
+      "change_title": "Changer de template ?",
+      "change_text": "Les réglages qui existent dans les deux templates (titre, collection, couleur…) sont repris. Les autres sont perdus et le nouveau template sera à compléter. Rien n'est enregistré tant que vous ne sauvegardez pas."
     },
     "visual": {
       "configuration": "Configuration des données",
@@ -799,6 +831,35 @@
         "orderDirection": "Sens du tri",
         "globalVariables": "Variables globales",
         "loopVariables": "Variables de boucle"
+      },
+      "ui": {
+        "incomplete": "Configuration à compléter",
+        "to_complete": "À compléter",
+        "columns_first": "Configurez les colonnes du tableau",
+        "none": "Aucun",
+        "custom": "Personnalisée",
+        "custom_color": "Couleur personnalisée",
+        "find_key": "Rechercher une clé",
+        "loading": "Chargement…",
+        "no_key": "Aucune clé détectée dans le premier élément.",
+        "add_rule": "Ajouter une règle",
+        "add_variable": "Ajouter une variable",
+        "variable_name": "nom",
+        "variable_name_rule": "Lettres, chiffres et _ uniquement. Le nom doit commencer par une lettre ou _.",
+        "or": "ou",
+        "op": {
+          "lt": "Inférieur à",
+          "lte": "Inférieur ou égal à",
+          "gt": "Supérieur à",
+          "gte": "Supérieur ou égal à",
+          "between": "Entre",
+          "eq": "Égal à",
+          "neq": "Différent de",
+          "contains": "Contient",
+          "not_contains": "Ne contient pas",
+          "empty": "Est vide",
+          "not_empty": "N'est pas vide"
+        }
       }
     },
     "mode_label": "Mode d'édition",
@@ -855,7 +916,9 @@
     },
     "javascript": {
       "description": "Le code JavaScript est exécuté après le code HTML et peut utiliser Nunjucks. Il est important de noter que chaque objet datalchemist peut contenir son propre code JavaScript associé, il est donc recommandé d'éviter les conflits potentiels avec les autres objets en utilisant des noms de variables ou de fonctions uniques et en minimisant l'impact sur l'environnement global."
-    }
+    },
+    "split": "Les deux",
+    "split_hint": "Afficher le HTML et le JavaScript côte à côte"
   },
   "editsource": {
     "type": {
@@ -884,7 +947,7 @@
     "format": "Format",
     "database": {
       "connection": "Chaîne de connexion à la base de données",
-      "helper": "Voir l'aide à droite pour plus d'informations sur la syntaxe de la chaîne de connexion.",
+      "helper": "Exemple de chaîne de connexion :",
       "query": "Requête SQL"
     },
     "file": {
@@ -910,13 +973,19 @@
       "method": "Méthode",
       "data": "Donnée (corps de la requête)",
       "key": "Clé",
-      "value": "Valeur"
+      "value": "Valeur",
+      "add_header": "Ajouter un en-tête",
+      "show_value": "Afficher la valeur",
+      "hide_value": "Masquer la valeur"
     },
     "text": {
-      "helper": "Saisir l'objet dans le langage sélectionné. La syntaxe JINJA est valable."
+      "helper": "Saisir l'objet dans le langage sélectionné. La syntaxe JINJA est valable.",
+      "content": "Contenu"
     },
     "loop": "Boucle",
-    "loopinfo": "Plus d'informations"
+    "loopinfo": "Plus d'informations",
+    "loop_help_1": "Dans la boucle, la valeur de chaque ligne est accessible avec {token}.",
+    "loop_help_2": "Par exemple, si la source de la boucle renvoie les champs {id} et {name}, utilisez {idToken} et {nameToken} dans les autres champs."
   },
   "editview": {
     "header": "Vue",
@@ -932,12 +1001,29 @@
     "header_item": "En-tête",
     "size": "Taille",
     "item": "Objet",
-    "addrow": "Ajouter rangée",
-    "additem": "Ajouter objet",
-    "removerow": "Supprimer rangée",
+    "addrow": "Ajouter une rangée",
+    "additem": "Ajouter un objet",
+    "removerow": "Supprimer la rangée",
     "removeitem": "Supprimer l'objet",
     "float": "Flottant",
-    "resize": "Dimensionnement ajusté"
+    "resize": "Dimensionnement ajusté",
+    "choose_item": "Choisir un objet…",
+    "open_item": "Ouvrir l'objet dans un nouvel onglet",
+    "title_placeholder": "Titre (facultatif)",
+    "move_up": "Monter la rangée",
+    "move_down": "Descendre la rangée",
+    "move_left": "Déplacer vers la gauche",
+    "move_right": "Déplacer vers la droite",
+    "usage_hint": "Colonnes occupées sur les 12 de la rangée",
+    "resize_hint": "Glisser pour changer la largeur",
+    "empty_title": "Cette vue est vide",
+    "empty_rows": "Ajoutez une rangée pour y placer vos premiers objets.",
+    "empty_grid": "Ajoutez un objet, puis déplacez-le et redimensionnez-le à la souris.",
+    "grid_hint": "Glissez un objet par son en-tête, redimensionnez-le par ses bords.",
+    "float_help": "Activé : un objet reste là où il est posé. Désactivé : les objets remontent pour combler les vides.",
+    "to_rows_title": "Passer en rangées ?",
+    "to_rows_text": "La grille sera convertie en rangées : les objets sont regroupés par ligne de départ, et leur hauteur, leur position libre et leur dimensionnement ajusté sont perdus. Rien n'est enregistré tant que vous ne sauvegardez pas.",
+    "to_rows_confirm": "Convertir en rangées"
   },
   "home": {
     "welcome": "Bienvenue sur Datalchemist",

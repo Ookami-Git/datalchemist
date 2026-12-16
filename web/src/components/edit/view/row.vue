@@ -1,359 +1,467 @@
 <script setup>
-import { ref, inject, watch, onMounted } from "vue";
+import { inject, onMounted } from "vue";
+import { gridToRows } from '@/utils/viewLayout.js';
 
-const highlightedRow = ref(null); // Ligne en surbrillance
-const highlightedItem = ref(null); // Élément en surbrillance
-
-// Variables de contenu injectées
 const parameters = inject('parameters');
-
-// gridFloat supprimé, tout passe par parameters
 const availableItems = inject('availableItems');
 
-// Conversion V2 (grid) -> V1 (row)
-function convertV2toV1(v2Data) {
-  // v2Data: { version: 2, items: [...] }
-  if (!v2Data || !Array.isArray(v2Data.items)) return { version: 1, items: [] };
-  const rows = [];
-  v2Data.items.forEach(item => {
-    if (!rows[item.y]) rows[item.y] = [];
-    rows[item.y].push({
-      title: item.title || '',
-      size: item.w || 2,
-      itemid: item.itemid
-    });
+const COLUMNS = 12;
+
+const rowUsage = (row) => row.reduce((total, item) => total + (Number(item.size) || 0), 0);
+const rowFree = (row) => Math.max(0, COLUMNS - rowUsage(row));
+
+// Tailles proposées pour un objet : ce qu'il occupe déjà plus la place libre.
+const sizeChoices = (row, item) => Math.max(1, rowFree(row) + (Number(item.size) || 0));
+
+function addRow() {
+  parameters.value.items.push([]);
+  addItem(parameters.value.items.length - 1);
+}
+
+function removeRow(rowIndex) {
+  parameters.value.items.splice(rowIndex, 1);
+}
+
+function moveRow(rowIndex, delta) {
+  const rows = parameters.value.items;
+  const target = rowIndex + delta;
+  if (target < 0 || target >= rows.length) return;
+  rows.splice(target, 0, rows.splice(rowIndex, 1)[0]);
+}
+
+function addItem(rowIndex) {
+  const row = parameters.value.items[rowIndex];
+  row.push({
+    title: null,
+    size: Math.min(4, rowFree(row)),
+    itemid: availableItems.value[0]?.id ?? null
   });
-  // Trie chaque ligne par x
-  rows.forEach((row, idx) => {
-    if (row) row.sort((a, b) => (a.x || 0) - (b.x || 0));
-  });
-  // Filtre les lignes vides
-  const result = { version: 1, items: rows.filter(row => row && row.length > 0) };
-  return result;
 }
 
-function RowSizeCalculator(row, valeur) {
-  let total = 0;
-  for (let i = 0; i < parameters.value.items[row].length; i++) {
-    if (parameters.value.items[row][i].size) {
-      total += parameters.value.items[row][i].size;
-    }
-  }
-  return 12 - total + valeur;
-}
-
-function CanAddItem(row) {
-  return RowSizeCalculator(row, 0) > 0
-}
-
-function RemoveRow(row) {
-  parameters.value.items.splice(row, 1);
-}
-
-function AddRow() {
-  parameters.value.items.push([])
-  AddItem(parameters.value.items.length - 1)
-}
-
-function RemoveItem(row, item) {
-  parameters.value.items[row].splice(item, 1);
-  if (parameters.value.items[row].length == 0) {
-    RemoveRow(row)
+function removeItem(rowIndex, itemIndex) {
+  const row = parameters.value.items[rowIndex];
+  row.splice(itemIndex, 1);
+  if (row.length === 0) {
+    removeRow(rowIndex);
   }
 }
 
-function AddItem(row) {
-  parameters.value.items[row].push(
-    {
-      'title': null,
-      'size': inRange(RowSizeCalculator(row, 0)),
-      'itemid': availableItems.value[0].id
-    }
-  )
+function moveItem(rowIndex, itemIndex, delta) {
+  const row = parameters.value.items[rowIndex];
+  const target = itemIndex + delta;
+  if (target < 0 || target >= row.length) return;
+  row.splice(target, 0, row.splice(itemIndex, 1)[0]);
 }
 
-function inRange(value) {
-  if (value > 4) {
-    return 4
+onMounted(() => {
+  if (parameters.value?.version === 2) {
+    parameters.value = gridToRows(parameters.value);
   }
-  return value
-}
+});
 
-onMounted(async () => {
-  // Conversion automatique si version == 2 (grid)
-  if (parameters && parameters.value && parameters.value.version === 2) {
-    const converted = convertV2toV1(parameters.value);
-    parameters.value = converted;
-  }
-})
-
+// Redimensionnement à la souris par le bord droit d'un objet.
 let resizing = null;
 
-// Fonction pour démarrer le redimensionnement
 function startResize(event, rowIndex, itemIndex) {
-  const windowWidth = window.innerWidth; // Largeur de la fenêtre réelle
-  resizing = { rowIndex, itemIndex, startX: event.clientX, initialSize: parameters.value.items[rowIndex][itemIndex].size, windowWidth };
+  const track = event.currentTarget.closest('.vrow-track');
+  resizing = {
+    rowIndex,
+    itemIndex,
+    startX: event.clientX,
+    initialSize: parameters.value.items[rowIndex][itemIndex].size,
+    trackWidth: track?.offsetWidth || 1
+  };
 
-  // Désactiver la sélection de texte
   document.body.style.userSelect = "none";
   document.body.style.cursor = "ew-resize";
-
   document.addEventListener('mousemove', handleResize);
   document.addEventListener('mouseup', stopResize);
 }
 
-// Fonction pour gérer le redimensionnement en temps réel
 function handleResize(event) {
   if (!resizing) return;
 
-  const { rowIndex, itemIndex, startX, initialSize } = resizing;
-  const row = parameters.value.items[rowIndex];
-  const item = row[itemIndex];
+  const row = parameters.value.items[resizing.rowIndex];
+  const item = row?.[resizing.itemIndex];
+  if (!item) return;
 
-  // Calculer la largeur totale disponible pour la ligne
-  const container = document.querySelectorAll('.row-items-container')[rowIndex];
-  const containerWidth = container.offsetWidth;
-
-  // Calculer le déplacement en pixels
-  const deltaX = event.clientX - startX;
-
-  // Vérifier si la souris est sortie de la div parent
-  if (event.clientX > container.getBoundingClientRect().right) {
-    const remainingSize = 12 - row.reduce((sum, i) => sum + i.size, 0) + item.size;
-    item.size = Math.min(remainingSize, 12); // Appliquer la taille maximale possible
-    return;
-  } else if (event.clientX < container.getBoundingClientRect().left) {
-    item.size = 1; // Appliquer la taille minimale
-    return;
-  }
-
-  // Convertir le déplacement en unités de grille (12 colonnes)
-  const deltaPercentage = Math.round((deltaX / containerWidth) * 12);
-  const newSize = Math.max(1, Math.min(12, initialSize + deltaPercentage)); // Forcer la valeur à être un entier
-
-  // Calculer la taille totale de la ligne après redimensionnement
-  const totalSize = row.reduce((sum, i) => sum + i.size, 0) - item.size + newSize;
-
-  // Appliquer la nouvelle taille si elle respecte les contraintes
-  if (totalSize <= 12) {
-    item.size = newSize;
-  } else {
-    item.size = 12 - (totalSize - newSize); // Ajuster pour ne pas dépasser 12
-  }
+  const max = rowFree(row) + item.size;
+  const delta = Math.round(((event.clientX - resizing.startX) / resizing.trackWidth) * COLUMNS);
+  item.size = Math.max(1, Math.min(max, resizing.initialSize + delta));
 }
 
-// Fonction pour arrêter le redimensionnement
 function stopResize() {
   resizing = null;
-
-  // Réactiver la sélection de texte
   document.body.style.userSelect = "";
   document.body.style.cursor = "";
-
   document.removeEventListener('mousemove', handleResize);
   document.removeEventListener('mouseup', stopResize);
 }
-
 </script>
 
 <template>
-  <div class="admin-edit-view-row-mode" v-if="parameters && parameters.version === 1">
-    <div class="rows-wrapper">
-      <template v-for="(ItemsRow, indexRow) in parameters.items" :key="indexRow">
-        <div class="row-container mb-4 p-3 rounded-4 position-relative highlight-delete-row"
-          :class="{ 'highlight-visible': highlightedRow === indexRow }" @mouseleave="highlightedRow = null">
-          
-          <!-- En-tête de la ligne avec contrôles -->
-          <div class="d-flex align-items-center justify-content-between mb-3">
-            <span class="badge text-secondary-emphasis bg-secondary-subtle border border-secondary-subtle font-monospace small px-2 py-1">
-              <i class="bi bi-hash me-1"></i>{{ $t('editview.mode_row') || 'Ligne' }} #{{ indexRow + 1 }}
-            </span>
-            <button type="button" class="btn btn-xs btn-outline-danger rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1.5" @click="RemoveRow(indexRow)"
-              @mouseenter="highlightedRow = indexRow" @mouseleave="highlightedRow = null"
-              :title="`${$t('editview.removerow')}`">
-              <i class="bi bi-trash3"></i>
-              <span class="fw-semibold">{{ $t('editview.removerow') }}</span>
-            </button>
-          </div>
+  <div v-if="parameters && parameters.version === 1" class="vrow-mode">
+    <div v-if="!parameters.items.length" class="adm-empty">
+      <span class="adm-empty-icon"><i class="bi bi-list-ul" aria-hidden="true"></i></span>
+      <p class="adm-empty-title">{{ $t('editview.empty_title') }}</p>
+      <p class="adm-empty-text">{{ $t('editview.empty_rows') }}</p>
+    </div>
 
-          <!-- Grille des éléments dans la ligne -->
-          <div class="row g-3 align-items-stretch row-items-container">
-            <div v-for="(Item, indexItem) in ItemsRow"
-              :key="indexItem"
-              :class="['position-relative highlight-delete-item hover-move', { 'highlight-visible': highlightedItem === `${indexRow}-${indexItem}` }]"
-              :style="{ flex: `0 0 ${(Item.size / 12) * 100}%`, maxWidth: `${(Item.size / 12) * 100}%` }"
-              @mouseleave="highlightedItem = null">
-              
-              <div class="card h-100 border-0">
-                <div class="card-header d-flex align-items-center justify-content-between py-2 px-3 bg-body-tertiary border-bottom">
-                  <div class="flex-grow-1 me-2">
-                    <div class="input-group input-group-sm widget-title-input-group">
-                      <span class="input-group-text bg-transparent border-0 pe-1 text-secondary p-0"><i class="bi bi-card-heading"></i></span>
-                      <input type="text" class="form-control border-0 bg-transparent ps-1 widget-title-input fw-bold text-emphasis" :id="`title_${indexRow}_${indexItem}`"
-                        :placeholder="$t('editview.header_item') || 'Header'" v-model="Item.title" style="font-size: 0.85rem;">
-                    </div>
-                  </div>
-                  <button class="btn btn-xs btn-icon btn-outline-danger rounded-circle" type="button"
-                    @click="RemoveItem(indexRow, indexItem)" @mouseenter="highlightedItem = `${indexRow}-${indexItem}`"
-                    @mouseleave="highlightedItem = null" :title="`${$t('editview.removeitem')}`">
-                    <i class="bi bi-x-lg"></i>
-                  </button>
-                </div>
-                <div class="card-body p-3 d-flex flex-column gap-2 bg-card">
-                  <div class="row g-2">
-                    <div class="col-6">
-                      <label class="form-label text-secondary small uppercase fw-bold mb-1" style="font-size: 0.68rem; letter-spacing: 0.05em;">{{ $t('editview.size') }}</label>
-                      <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-transparent text-secondary border-end-0"><i class="bi bi-arrows-expand"></i></span>
-                        <select class="form-select border-start-0 ps-0 fw-semibold" v-model="Item.size" :key="indexItem">
-                          <option v-for="i in RowSizeCalculator(indexRow, Item.size)" :key=i :value=i>{{ i }} / 12</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="col-6">
-                      <label class="form-label text-secondary small uppercase fw-bold mb-1" style="font-size: 0.68rem; letter-spacing: 0.05em;">{{ $t('editview.item') }}</label>
-                      <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-transparent text-secondary border-end-0"><i class="bi bi-braces-asterisk"></i></span>
-                        <select class="form-select border-start-0 ps-0" v-model="Item.itemid">
-                          <option v-for="items in availableItems" :key="items.id" :value="items.id">
-                            #{{ items.id }} : {{ items.name }}
-                          </option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <!-- Bord droit draggable -->
-              <div class="resize-handle d-flex justify-content-center align-items-center"
-                @mousedown="startResize($event, indexRow, indexItem)">
-                <i class="bi bi-grip-vertical"></i>
-              </div>
-            </div>
+    <section v-for="(row, rowIndex) in parameters.items" :key="rowIndex" class="vrow">
+      <header class="vrow-head">
+        <span class="vrow-index" aria-hidden="true">{{ rowIndex + 1 }}</span>
+        <span class="vrow-name">{{ $t('editview.mode_row') }}</span>
+        <span class="vrow-usage" :class="{ 'is-full': rowFree(row) === 0 }"
+          :title="$t('editview.usage_hint')">{{ rowUsage(row) }} / {{ COLUMNS }}</span>
+        <div class="vrow-actions">
+          <button type="button" class="adm-action" :disabled="rowIndex === 0" :title="$t('editview.move_up')"
+            :aria-label="$t('editview.move_up')" @click="moveRow(rowIndex, -1)">
+            <i class="bi bi-arrow-up" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="adm-action" :disabled="rowIndex === parameters.items.length - 1"
+            :title="$t('editview.move_down')" :aria-label="$t('editview.move_down')" @click="moveRow(rowIndex, 1)">
+            <i class="bi bi-arrow-down" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="adm-action is-danger" :title="$t('editview.removerow')"
+            :aria-label="$t('editview.removerow')" @click="removeRow(rowIndex)">
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
 
-            <!-- Bouton pour ajouter un élément si la ligne n'est pas pleine -->
-            <div class="col d-flex align-items-center justify-content-center min-w-120" v-if="CanAddItem(indexRow)">
-              <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1.5 shadow-xs" @click="AddItem(indexRow)">
-                <i class="bi bi-plus-lg"></i>
-                <span class="fw-medium">{{ $t('editview.additem') }}</span>
+      <div class="vrow-track">
+        <article v-for="(item, itemIndex) in row" :key="itemIndex" class="vcell"
+          :class="{ 'is-unset': item.itemid === null || item.itemid === undefined }"
+          :style="{ gridColumn: `span ${item.size}` }">
+          <div class="vcell-head">
+            <input :id="`title_${rowIndex}_${itemIndex}`" v-model="item.title" type="text" class="vcell-title"
+              :placeholder="$t('editview.title_placeholder')" :aria-label="$t('editview.header_item')"
+              autocomplete="off">
+            <div class="vcell-actions">
+              <button type="button" class="adm-action vcell-move" :disabled="itemIndex === 0"
+                :title="$t('editview.move_left')" :aria-label="$t('editview.move_left')"
+                @click="moveItem(rowIndex, itemIndex, -1)">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="adm-action vcell-move" :disabled="itemIndex === row.length - 1"
+                :title="$t('editview.move_right')" :aria-label="$t('editview.move_right')"
+                @click="moveItem(rowIndex, itemIndex, 1)">
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="adm-action is-danger" :title="$t('editview.removeitem')"
+                :aria-label="$t('editview.removeitem')" @click="removeItem(rowIndex, itemIndex)">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
               </button>
             </div>
           </div>
-        </div>
-      </template>
-    </div>
 
-    <div class="d-flex justify-content-center mt-4">
-      <button type="button" class="btn btn-success btn-sm rounded-pill px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm" @click="AddRow">
-        <i class="bi bi-plus-circle-fill"></i>
-        <span class="fw-semibold">{{ $t('editview.addrow') }}</span>
-      </button>
-    </div>
+          <div class="vcell-body">
+            <div class="vcell-object">
+              <select v-model="item.itemid" class="adm-input" :aria-label="$t('editview.item')">
+                <option :value="null" disabled>{{ $t('editview.choose_item') }}</option>
+                <option v-for="object in availableItems" :key="object.id" :value="object.id">
+                  #{{ object.id }} : {{ object.name }}
+                </option>
+              </select>
+              <RouterLink v-if="item.itemid !== null && item.itemid !== undefined" class="adm-action"
+                :to="{ name: 'edititem', params: { itemid: item.itemid } }" target="_blank"
+                :title="$t('editview.open_item')" :aria-label="$t('editview.open_item')">
+                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+              </RouterLink>
+            </div>
+            <label class="vcell-size">
+              <span>{{ $t('editview.size') }}</span>
+              <select v-model="item.size" class="adm-input">
+                <option v-for="size in sizeChoices(row, item)" :key="size" :value="size">{{ size }} / {{ COLUMNS }}</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="vcell-resize" :title="$t('editview.resize_hint')" @mousedown.prevent="startResize($event, rowIndex, itemIndex)">
+            <span class="vcell-resize-grip"><i class="bi bi-grip-vertical" aria-hidden="true"></i></span>
+          </div>
+        </article>
+
+        <button v-if="rowFree(row) > 0" type="button" class="vcell-add" :style="{ gridColumn: `span ${rowFree(row)}` }"
+          @click="addItem(rowIndex)">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          <span>{{ $t('editview.additem') }}</span>
+        </button>
+      </div>
+    </section>
+
+    <button type="button" class="adm-btn is-soft vrow-add" @click="addRow">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>{{ $t('editview.addrow') }}
+    </button>
   </div>
 </template>
 
 <style scoped>
-.row-container {
-  background-color: var(--bs-tertiary-bg);
-  border: 1px solid var(--bs-border-color) !important;
-  transition: all 0.3s ease;
-}
-
-.row-container.highlight-visible {
-  border-color: rgba(var(--bs-danger-rgb), 0.5) !important;
-  box-shadow: 0 0 12px rgba(var(--bs-danger-rgb), 0.1);
-}
-
-.card {
-  border-radius: 12px !important;
-  border: 1px solid var(--bs-border-color) !important;
-  box-shadow: var(--bs-box-shadow-sm);
-  background-color: var(--bs-card-bg);
-  overflow: hidden;
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.card:hover {
-  box-shadow: var(--bs-box-shadow);
-  border-color: rgba(var(--edit-view-accent-rgb), 0.5) !important;
-}
-
-.widget-title-input-group {
-  border-bottom: 1px solid transparent;
-}
-
-.widget-title-input {
-  box-shadow: none !important;
-  padding: 0;
-}
-
-.btn-icon {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.btn-xs {
-  font-size: 0.75rem;
-}
-
-/* Style pour le bord droit draggable */
-.resize-handle {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  right: -3px;
-  width: 8px;
-  height: 60%;
-  cursor: ew-resize;
-  background-color: var(--bs-border-color);
-  border-radius: 4px;
-  transition: all 0.2s ease;
+.vrow-mode {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Chaque rangée est une bande teintée, repérée par un liseré et un numéro. */
+.vrow {
+  padding: 0.75rem 0.85rem 0.85rem;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-left: 4px solid rgb(245, 158, 11);
+  border-radius: 0.9rem;
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.vrow-head {
+  display: flex;
   align-items: center;
-  z-index: 10;
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
 }
 
-.resize-handle:hover {
-  background-color: rgba(var(--edit-view-accent-rgb), 0.8);
-  height: 90%;
+.vrow-index {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.5rem;
+  background: rgb(245, 158, 11);
+  color: #1f1300;
+  font-size: 0.85rem;
+  font-weight: 800;
 }
 
-.resize-handle:active {
-  background-color: var(--bs-primary);
-  height: 90%;
+.vrow-name {
+  color: var(--adm-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
-.resize-handle i {
-  font-size: 10px;
-  color: var(--bs-body-color);
-  opacity: 0.6;
+.vrow-usage {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--adm-fill);
+  color: var(--adm-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vrow-usage.is-full {
+  background: rgba(16, 185, 129, 0.14);
+  color: rgb(16, 185, 129);
+}
+
+.vrow-actions {
+  display: flex;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+.vrow-actions .adm-action,
+.vcell-actions .adm-action,
+.vcell-object .adm-action {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.8rem;
+}
+
+.adm-action:disabled {
+  opacity: 0.35;
   pointer-events: none;
 }
 
-.highlight-delete-item {
-  transition: all 0.3s ease;
+.vrow-track {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 
-.highlight-delete-item.highlight-visible .card {
-  border-color: rgba(var(--bs-danger-rgb), 0.85) !important;
-  box-shadow: 0 0 15px rgba(var(--bs-danger-rgb), 0.5) !important;
+.vcell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--adm-line);
+  border-radius: 0.8rem;
+  background: var(--bs-body-bg);
+  container-type: inline-size;
+  transition: border-color 0.15s ease;
 }
 
-.hover-move {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+.vcell:hover,
+.vcell:focus-within {
+  border-color: rgba(245, 158, 11, 0.55);
 }
 
-.hover-move:hover {
-  transform: translateY(-2px);
+.vcell.is-unset {
+  border-style: dashed;
+  border-color: rgba(245, 158, 11, 0.7);
 }
 
-.min-w-120 {
-  min-width: 120px;
+.vcell-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.45rem 0.4rem 0.7rem;
+  border-bottom: 1px solid var(--adm-line);
+}
+
+.vcell-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--adm-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.vcell-title::placeholder {
+  color: var(--adm-soft);
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.vcell-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.vcell-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.7rem;
+}
+
+.vcell-object {
+  display: flex;
+  flex: 1 1 12rem;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.vcell-object .adm-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vcell-object .adm-action {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.vcell-size {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--adm-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vcell-size .adm-input {
+  width: auto;
+}
+
+/* Objets étroits : on garde l'essentiel. */
+@container (max-width: 13rem) {
+  .vcell-move,
+  .vcell-size span {
+    display: none;
+  }
+
+  .vcell-size,
+  .vcell-size .adm-input {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+@container (max-width: 8rem) {
+  .vcell-object .adm-action {
+    display: none;
+  }
+
+  .vcell-body {
+    padding: 0.45rem;
+  }
+
+  .vcell-body .adm-input {
+    padding-left: 0.4rem;
+    font-size: 0.78rem;
+  }
+}
+
+/* Poignée de largeur : une pastille à cheval sur le bord droit de l'objet. */
+.vcell-resize {
+  position: absolute;
+  top: 0;
+  right: -0.6rem;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  cursor: ew-resize;
+}
+
+.vcell-resize-grip {
+  display: grid;
+  place-items: center;
+  width: 0.9rem;
+  height: 2.4rem;
+  border: 1px solid rgba(245, 158, 11, 0.75);
+  border-radius: 999px;
+  background: var(--bs-body-bg);
+  color: rgb(245, 158, 11);
+  font-size: 0.8rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: height 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.vcell-resize:hover .vcell-resize-grip,
+.vcell-resize:active .vcell-resize-grip {
+  height: 70%;
+  background: rgb(245, 158, 11);
+  color: #1f1300;
+}
+
+/* La place libre de la rangée, à la bonne largeur. */
+.vcell-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 5.5rem;
+  padding: 0.5rem;
+  border: 1px dashed var(--adm-line);
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--adm-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow: hidden;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.vcell-add:hover {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: rgba(245, 158, 11, 0.08);
+  color: rgb(245, 158, 11);
+}
+
+.vrow-add {
+  align-self: flex-start;
 }
 </style>

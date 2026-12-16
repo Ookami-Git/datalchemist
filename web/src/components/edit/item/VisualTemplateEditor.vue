@@ -778,16 +778,22 @@ function selectConditionKey(field, ruleIndex, keyName) {
 </script>
 
 <template>
-  <article class="card admin-edit-item-panel admin-edit-item-editor-panel shadow-sm">
-    <div class="card-header d-flex align-items-center gap-2">
-      <i class="bi bi-sliders"></i>
-      <span class="fw-semibold">{{ $t('edititem.visual.configuration') }}</span>
-    </div>
-    <div class="card-body p-3 p-lg-4">
+  <section class="adm-card admin-edit-item-editor-panel">
+    <header class="adm-card-head">
+      <div>
+        <h2 class="adm-card-title">{{ $t('edititem.visual.configuration') }}</h2>
+      </div>
+      <div v-if="$slots.tools" class="adm-card-tools">
+        <div class="adm-toolbar-end">
+          <slot name="tools" />
+        </div>
+      </div>
+    </header>
+    <div class="adm-card-body">
       <div v-if="selectedTemplate" class="visual-template-workspace">
         <div class="visual-template-builder d-flex flex-column gap-3">
           <div v-if="validationIssues.length" class="alert alert-warning py-2 px-3 mb-0 small">
-            <div class="fw-semibold mb-1">Configuration à compléter</div>
+            <div class="fw-semibold mb-1">{{ $t('edititem.visual.ui.incomplete') }}</div>
             <div v-for="issue in validationIssues" :key="issue.field">{{ issue.message }}</div>
           </div>
 
@@ -795,11 +801,12 @@ function selectConditionKey(field, ruleIndex, keyName) {
             v-for="section in sections"
             :key="section.key"
             :class="['section-' + section.key, { 'is-open': openedSections[section.key] }]"
-            class="visual-template-section border rounded-3 bg-body"
+            class="visual-template-section"
           >
             <button
               type="button"
-              class="visual-template-section-toggle w-100 border-0 bg-transparent p-3 d-flex align-items-center gap-3 text-start"
+              class="visual-template-section-toggle w-100 border-0 bg-transparent d-flex align-items-center gap-3 text-start"
+              :aria-expanded="!!openedSections[section.key]"
               @click="toggleSection(section.key)"
             >
               <span class="visual-template-section-icon rounded-2 d-inline-flex align-items-center justify-content-center">
@@ -809,11 +816,11 @@ function selectConditionKey(field, ruleIndex, keyName) {
                 <span class="d-block fw-semibold">{{ section.title }}</span>
                 <span class="d-block small text-secondary">{{ section.description }}</span>
               </span>
-              <span v-if="section.fields.some(fieldIssue)" class="badge text-bg-warning">À compléter</span>
+              <span v-if="section.fields.some(fieldIssue)" class="badge text-bg-warning">{{ $t('edititem.visual.ui.to_complete') }}</span>
               <i class="bi" :class="openedSections[section.key] ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
             </button>
 
-            <div v-if="openedSections[section.key]" class="px-3 pb-3">
+            <div v-if="openedSections[section.key]" class="visual-template-section-body">
               <div
                 v-for="group in section.fieldGroups"
                 :key="group.key"
@@ -826,30 +833,14 @@ function selectConditionKey(field, ruleIndex, keyName) {
             :key="field.key" 
             :class="isBooleanField(field) ? 'col-12 col-md-6 col-lg-4' : getFieldClass(field)"
           >
-            <div
-              v-if="isBooleanField(field)"
-              class="visual-template-switch-card p-3 rounded-3 border h-100 d-flex align-items-start gap-3 transition-all cursor-pointer"
-              :class="{ active: isFieldValueTrue(field) }"
-              @click="toggleBooleanField(field)"
-            >
-              <div class="form-check form-switch m-0 pt-0.5">
-                <input
-                  class="form-check-input pe-none"
-                  type="checkbox"
-                  role="switch"
-                  :checked="isFieldValueTrue(field)"
-                  readonly
-                />
-              </div>
-              <div class="d-flex flex-column min-w-0 lh-sm">
-                <span class="fw-semibold text-emphasis-dark mb-1" style="font-size: 0.88rem;">
-                  {{ $t(`edititem.visual.fields.${field.key}`) }}
-                </span>
-                <span v-if="field.help" class="text-secondary" style="font-size: 0.75rem; line-height: 1.3;">
-                  {{ field.help }}
-                </span>
-              </div>
-            </div>
+            <label v-if="isBooleanField(field)" class="adm-switch visual-template-switch">
+              <input type="checkbox" :checked="isFieldValueTrue(field)" @change="toggleBooleanField(field)">
+              <span class="adm-switch-track"></span>
+              <span class="adm-switch-label">
+                {{ $t(`edititem.visual.fields.${field.key}`) }}
+                <small v-if="field.help">{{ field.help }}</small>
+              </span>
+            </label>
 
             <div v-else class="visual-template-field h-100 d-flex flex-column justify-content-between">
               <div>
@@ -877,11 +868,11 @@ function selectConditionKey(field, ruleIndex, keyName) {
                   @change="updateField(field.key, $event.target.value)"
                 >
                   <option v-if="dataTableColumnOptions(field).length === 0" value="">
-                    Configurez les colonnes du tableau
+                    {{ $t('edititem.visual.ui.columns_first') }}
                   </option>
                   <template v-else>
                     <option v-if="field.allowEmpty || field.placeholder" value="">
-                      {{ field.placeholder || 'Aucun' }}
+                      {{ field.placeholder || $t('edititem.visual.ui.none') }}
                     </option>
                     <option
                       v-for="option in dataTableColumnOptions(field)"
@@ -899,7 +890,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                   class="d-flex flex-column gap-2"
                 >
                   <div v-if="dataTableColumnOptions(field).length === 0" class="text-secondary small">
-                    Configurez les colonnes du tableau
+                    {{ $t('edititem.visual.ui.columns_first') }}
                   </div>
                   <label
                     v-for="option in dataTableColumnOptions(field)"
@@ -941,7 +932,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                       :style="{ backgroundColor: getColorValue(field) }"
                       aria-hidden="true"
                     ></span>
-                    <span>Personnalisée</span>
+                    <span>{{ $t('edititem.visual.ui.custom') }}</span>
                   </label>
                 </div>
 
@@ -949,7 +940,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
 	                  <div
 	                    v-for="(rule, ruleIndex) in thresholdRulesValue(field)"
 	                    :key="ruleIndex"
-	                    class="visual-template-rule-card border rounded-3 p-2 bg-body-tertiary"
+	                    class="visual-template-rule-card"
 	                    :class="ruleDragClass(field, ruleIndex)"
 	                    draggable="true"
 	                    @dragstart="onRuleDragStart(field, ruleIndex, $event)"
@@ -964,17 +955,17 @@ function selectConditionKey(field, ruleIndex, keyName) {
 	                          <i class="bi bi-grip-vertical"></i>
 	                        </div>
 	                      </div>
-	                      <div class="col-12 col-md-2">
+	                      <div class="col-12 col-md-3">
                         <select
                           class="form-select form-select-sm"
                           :value="rule.operator || 'lt'"
                           @change="updateThresholdRule(field, ruleIndex, 'operator', $event.target.value)"
                         >
-                          <option value="lt">Inférieur à</option>
-                          <option value="lte">Inférieur ou égal à</option>
-                          <option value="gt">Supérieur à</option>
-                          <option value="gte">Supérieur ou égal à</option>
-                          <option value="between">Entre</option>
+                          <option value="lt">{{ $t('edititem.visual.ui.op.lt') }}</option>
+                          <option value="lte">{{ $t('edititem.visual.ui.op.lte') }}</option>
+                          <option value="gt">{{ $t('edititem.visual.ui.op.gt') }}</option>
+                          <option value="gte">{{ $t('edititem.visual.ui.op.gte') }}</option>
+                          <option value="between">{{ $t('edititem.visual.ui.op.between') }}</option>
                         </select>
                       </div>
                       <div class="col-6 col-md-2">
@@ -1006,7 +997,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           <option v-for="option in field.options" :key="optionValue(option)" :value="optionValue(option)">
                             {{ optionLabel(option) }}
                           </option>
-                          <option value="custom">Personnalisée</option>
+                          <option value="custom">{{ $t('edititem.visual.ui.custom') }}</option>
                         </select>
                       </div>
                       <div v-if="isHtmlColor(rule.accent)" class="col-4 col-md-auto">
@@ -1015,7 +1006,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                             class="form-control form-control-color"
                             type="color"
                             :value="getRuleColorValue(rule, '#0dcaf0')"
-                            title="Couleur personnalisée"
+                            :title="$t('edititem.visual.ui.custom_color')"
                             @input="updateThresholdRule(field, ruleIndex, 'accent', $event.target.value)"
                           >
                         </label>
@@ -1024,7 +1015,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-danger"
-                          title="Supprimer"
+                          :title="$t('global.remove')" :aria-label="$t('global.remove')"
                           @click="removeThresholdRule(field, ruleIndex)"
                         >
                           <i class="bi bi-trash"></i>
@@ -1038,7 +1029,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                     @click="addThresholdRule(field)"
                   >
                     <i class="bi bi-plus-lg"></i>
-                    <span>Ajouter une règle</span>
+                    <span>{{ $t('edititem.visual.ui.add_rule') }}</span>
                   </button>
                 </div>
 
@@ -1046,7 +1037,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
 	                  <div
 	                    v-for="(rule, ruleIndex) in conditionRulesValue(field)"
 	                    :key="ruleIndex"
-	                    class="visual-template-rule-card border rounded-3 p-2 bg-body-tertiary"
+	                    class="visual-template-rule-card"
 	                    :class="ruleDragClass(field, ruleIndex)"
 	                    draggable="true"
 	                    @dragstart="onRuleDragStart(field, ruleIndex, $event)"
@@ -1073,30 +1064,30 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           <button
                             type="button"
                             class="btn btn-outline-secondary"
-                            title="Rechercher une clé"
+                            :title="$t('edititem.visual.ui.find_key')" :aria-label="$t('edititem.visual.ui.find_key')"
                             @click="toggleConditionKeyPicker(field, ruleIndex)"
                           >
                             <i class="bi bi-search"></i>
                           </button>
                         </div>
                       </div>
-                      <div class="col-12 col-md-2">
+                      <div class="col-12 col-md-3">
                         <select
                           class="form-select form-select-sm"
                           :value="rule.operator || 'contains'"
                           @change="updateConditionRule(field, ruleIndex, 'operator', $event.target.value)"
                         >
-                          <option value="eq">Égal à</option>
-                          <option value="neq">Différent de</option>
-                          <option value="contains">Contient</option>
-                          <option value="not_contains">Ne contient pas</option>
-                          <option value="lt">Inférieur à</option>
-                          <option value="lte">Inférieur ou égal à</option>
-                          <option value="gt">Supérieur à</option>
-                          <option value="gte">Supérieur ou égal à</option>
-                          <option value="between">Entre</option>
-                          <option value="empty">Est vide</option>
-                          <option value="not_empty">N’est pas vide</option>
+                          <option value="eq">{{ $t('edititem.visual.ui.op.eq') }}</option>
+                          <option value="neq">{{ $t('edititem.visual.ui.op.neq') }}</option>
+                          <option value="contains">{{ $t('edititem.visual.ui.op.contains') }}</option>
+                          <option value="not_contains">{{ $t('edititem.visual.ui.op.not_contains') }}</option>
+                          <option value="lt">{{ $t('edititem.visual.ui.op.lt') }}</option>
+                          <option value="lte">{{ $t('edititem.visual.ui.op.lte') }}</option>
+                          <option value="gt">{{ $t('edititem.visual.ui.op.gt') }}</option>
+                          <option value="gte">{{ $t('edititem.visual.ui.op.gte') }}</option>
+                          <option value="between">{{ $t('edititem.visual.ui.op.between') }}</option>
+                          <option value="empty">{{ $t('edititem.visual.ui.op.empty') }}</option>
+                          <option value="not_empty">{{ $t('edititem.visual.ui.op.not_empty') }}</option>
                         </select>
                       </div>
                       <div v-if="!['empty', 'not_empty'].includes(rule.operator)" class="col-6 col-md-2">
@@ -1105,7 +1096,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           type="text"
                           :inputmode="['lt', 'lte', 'gt', 'gte', 'between'].includes(rule.operator) ? 'decimal' : 'text'"
                           :value="rule.value"
-                          placeholder="OK ou {{ item.champ }}"
+                          :placeholder="`OK ${$t('edititem.visual.ui.or')} {{ item.champ }}`"
                           @input="updateConditionRule(field, ruleIndex, 'value', $event.target.value)"
                         >
                       </div>
@@ -1115,7 +1106,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           type="text"
                           inputmode="decimal"
                           :value="rule.valueMax"
-                          placeholder="100 ou {{ item.max }}"
+                          :placeholder="`100 ${$t('edititem.visual.ui.or')} {{ item.max }}`"
                           @input="updateConditionRule(field, ruleIndex, 'valueMax', $event.target.value)"
                         >
                       </div>
@@ -1128,7 +1119,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           <option v-for="option in field.options" :key="optionValue(option)" :value="optionValue(option)">
                             {{ optionLabel(option) }}
                           </option>
-                          <option value="custom">Personnalisée</option>
+                          <option value="custom">{{ $t('edititem.visual.ui.custom') }}</option>
                         </select>
                       </div>
                       <div v-if="isHtmlColor(rule.accent)" class="col-4 col-md-auto">
@@ -1137,7 +1128,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                             class="form-control form-control-color"
                             type="color"
                             :value="getRuleColorValue(rule, '#198754')"
-                            title="Couleur personnalisée"
+                            :title="$t('edititem.visual.ui.custom_color')"
                             @input="updateConditionRule(field, ruleIndex, 'accent', $event.target.value)"
                           >
                         </label>
@@ -1146,7 +1137,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-danger"
-                          title="Supprimer"
+                          :title="$t('global.remove')" :aria-label="$t('global.remove')"
                           @click="removeConditionRule(field, ruleIndex)"
                         >
                           <i class="bi bi-trash"></i>
@@ -1159,7 +1150,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           </div>
                           <div v-else-if="conditionKeysLoading" class="d-flex align-items-center gap-2 text-secondary small">
                             <span class="spinner-border spinner-border-sm" role="status"></span>
-                            <span>Chargement...</span>
+                            <span>{{ $t('edititem.visual.ui.loading') }}</span>
                           </div>
                           <div v-else-if="conditionKeys.length" class="d-flex flex-wrap gap-2">
                             <button
@@ -1173,7 +1164,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                             </button>
                           </div>
                           <div v-else class="text-secondary small">
-                            Aucune clé détectée dans le premier élément.
+                            {{ $t('edititem.visual.ui.no_key') }}
                           </div>
                         </div>
                       </div>
@@ -1185,7 +1176,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                     @click="addConditionRule(field)"
                   >
                     <i class="bi bi-plus-lg"></i>
-                    <span>Ajouter une règle</span>
+                    <span>{{ $t('edititem.visual.ui.add_rule') }}</span>
                   </button>
                 </div>
                 
@@ -1208,7 +1199,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                   <div
                     v-for="(variable, variableIndex) in templateVariablesValue(field)"
                     :key="variableIndex"
-                    class="visual-template-rule-card border rounded-3 p-2 bg-body-tertiary"
+                    class="visual-template-rule-card"
                   >
                     <div class="row g-2 align-items-start">
                       <div class="col-12 col-md-3">
@@ -1217,11 +1208,11 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           :class="{ 'is-invalid': variable.name && !validTemplateVariableName(variable.name) }"
                           type="text"
                           :value="variable.name"
-                          placeholder="nom"
+                          :placeholder="$t('edititem.visual.ui.variable_name')"
                           @input="updateTemplateVariable(field, variableIndex, 'name', $event.target.value)"
                         >
                         <div v-if="variable.name && !validTemplateVariableName(variable.name)" class="invalid-feedback">
-                          Lettres, chiffres et _ uniquement. Le nom doit commencer par une lettre ou _.
+                          {{ $t('edititem.visual.ui.variable_name_rule') }}
                         </div>
                         <div
                           v-else-if="templateVariableToken(field, variable)"
@@ -1234,7 +1225,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                           <button
                             type="button"
                             class="btn btn-outline-secondary"
-                            :title="copiedTemplateVariableKey === `${field.key}:${variableIndex}` ? 'Copié' : 'Copier'"
+                            :title="copiedTemplateVariableKey === `${field.key}:${variableIndex}` ? $t('global.copied') : $t('global.copy')"
                             @click="copyTemplateVariableToken(`${field.key}:${variableIndex}`, templateVariableToken(field, variable))"
                           >
                             <i :class="copiedTemplateVariableKey === `${field.key}:${variableIndex}` ? 'bi bi-check2' : 'bi bi-clipboard'"></i>
@@ -1253,7 +1244,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                         <button
                           type="button"
                           class="btn btn-sm btn-outline-danger"
-                          title="Supprimer"
+                          :title="$t('global.remove')" :aria-label="$t('global.remove')"
                           @click="removeTemplateVariable(field, variableIndex)"
                         >
                           <i class="bi bi-trash"></i>
@@ -1267,7 +1258,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
                     @click="addTemplateVariable(field)"
                   >
                     <i class="bi bi-plus-lg"></i>
-                    <span>Ajouter une variable</span>
+                    <span>{{ $t('edititem.visual.ui.add_variable') }}</span>
                   </button>
                 </div>
 
@@ -1349,7 +1340,7 @@ function selectConditionKey(field, ruleIndex, keyName) {
         {{ $t('edititem.templates.unavailable') }}
       </div>
     </div>
-  </article>
+  </section>
 
 </template>
 
@@ -1358,157 +1349,112 @@ function selectConditionKey(field, ruleIndex, keyName) {
   max-width: 100%;
 }
 
+/* Les sections ne sont pas des blocs dans la carte : un intitulé repliable,
+   séparé du précédent par un simple filet. */
 .visual-template-section {
-  overflow: hidden;
-  border: 1px solid var(--dc-border-subtle) !important;
-  border-radius: 12px;
-  background: var(--bs-body-bg);
-  transition: var(--dc-transition-smooth);
-  position: relative;
+  border-top: 1px solid var(--adm-line);
 }
 
-/* Sections color themes variables */
-.section-data {
-  --section-accent-color: #3b82f6;
-  --section-accent-bg: rgba(59, 130, 246, 0.08);
-}
-.section-display {
-  --section-accent-color: #8b5cf6;
-  --section-accent-bg: rgba(139, 92, 246, 0.08);
-}
-.section-colors {
-  --section-accent-color: #ec4899;
-  --section-accent-bg: rgba(236, 72, 153, 0.08);
-}
-.section-options {
-  --section-accent-color: #10b981;
-  --section-accent-bg: rgba(16, 185, 129, 0.08);
-}
-.section-advanced {
-  --section-accent-color: #f97316;
-  --section-accent-bg: rgba(249, 115, 22, 0.08);
-}
-.section-variables {
-  --section-accent-color: #eab308;
-  --section-accent-bg: rgba(234, 179, 8, 0.08);
+.visual-template-section:first-of-type {
+  border-top: 0;
 }
 
-/* Left vertical indicator */
-.visual-template-section::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background-color: transparent;
-  transition: var(--dc-transition-fast);
-  z-index: 10;
+.visual-template-builder {
+  gap: 0 !important;
 }
 
-.visual-template-section.is-open::before {
-  background-color: var(--section-accent-color);
+.visual-template-builder > .alert {
+  margin-bottom: 0.75rem !important;
 }
 
-.visual-template-section:hover, .visual-template-section.is-open {
-  border-color: var(--section-accent-color) !important;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-}
+.section-data { --section-accent-color: #3b82f6; --section-accent-bg: rgba(59, 130, 246, 0.12); }
+.section-display { --section-accent-color: #8b5cf6; --section-accent-bg: rgba(139, 92, 246, 0.12); }
+.section-colors { --section-accent-color: #ec4899; --section-accent-bg: rgba(236, 72, 153, 0.12); }
+.section-options { --section-accent-color: #10b981; --section-accent-bg: rgba(16, 185, 129, 0.12); }
+.section-advanced { --section-accent-color: #f97316; --section-accent-bg: rgba(249, 115, 22, 0.12); }
+.section-variables { --section-accent-color: #eab308; --section-accent-bg: rgba(234, 179, 8, 0.12); }
 
 .visual-template-section-toggle {
+  padding: 0.85rem 0;
+  color: inherit;
   cursor: pointer;
-  transition: var(--dc-transition-fast);
 }
 
-.visual-template-section-toggle:hover {
-  background-color: var(--bs-tertiary-bg) !important;
+.visual-template-section-toggle:focus-visible {
+  outline: 2px solid var(--section-accent-color);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
 }
 
 .visual-template-section-icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--section-accent-color, var(--bs-primary));
-  background: var(--section-accent-bg, rgba(var(--bs-primary-rgb), 0.08));
-  border-radius: 10px;
   flex: 0 0 auto;
-  font-size: 1.1rem;
-  transition: var(--dc-transition-fast);
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  background: var(--section-accent-bg);
+  color: var(--section-accent-color);
+  font-size: 1rem;
 }
 
-.visual-template-section-toggle:hover .visual-template-section-icon {
-  background: var(--section-accent-color) !important;
-  color: #fff !important;
-  transform: scale(1.05);
+.visual-template-section-toggle > .bi:last-child {
+  color: var(--adm-soft);
+}
+
+.visual-template-section-body {
+  padding: 0.25rem 0 1.25rem;
 }
 
 .visual-template-field-group + .visual-template-field-group {
-  margin-top: 1.5rem;
-  border-top: 1px dashed var(--dc-border-subtle);
-  padding-top: 1.5rem;
+  margin-top: 1.25rem;
 }
 
 .visual-template-field-group-title {
-  margin-bottom: 1rem;
-  font-size: 0.8rem;
+  margin-bottom: 0.75rem;
+  color: var(--adm-soft);
+  font-size: 0.75rem;
   font-weight: 700;
-  color: var(--bs-secondary-color);
-  text-transform: uppercase;
   letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Options oui / non : une ligne par option, sans cadre. */
+.visual-template-switch {
+  align-items: flex-start;
+  height: 100%;
+}
+
+.visual-template-switch .adm-switch-label {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.15rem;
+  line-height: 1.3;
 }
 
-.visual-template-field-group-title::after {
-  content: '';
-  flex: 1 1 auto;
-  height: 1px;
-  background: var(--dc-border-subtle);
+.visual-template-switch small {
+  color: var(--adm-soft);
+  font-size: 0.76rem;
+  font-weight: 400;
 }
 
-/* Rule cards styling (threshold and conditions) */
+/* Règles et variables : des lignes séparées par un filet. */
 :deep(.visual-template-rule-card) {
-  border: 1px solid var(--dc-border-subtle) !important;
-  background: rgba(var(--bs-tertiary-bg-rgb), 0.3) !important;
-  border-radius: 10px !important;
-  transition: var(--dc-transition-smooth);
-}
-
-:deep(.visual-template-rule-card:hover) {
-  border-color: var(--dc-hover-border) !important;
-  background: rgba(var(--bs-tertiary-bg-rgb), 0.5) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-}
-
-:deep(.visual-template-rule-drag-handle) {
-  cursor: grab;
-  color: var(--bs-secondary-color);
-  opacity: 0.5;
-  transition: var(--dc-transition-fast);
-  padding: 0.25rem;
-}
-
-:deep(.visual-template-rule-drag-handle:hover) {
-  opacity: 1;
-  color: var(--bs-primary);
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--adm-line);
 }
 
 :deep(.visual-template-rule-card.dragging) {
   opacity: 0.4;
-  border-style: dashed !important;
 }
 
-/* Custom inputs styling inside visual editor */
-:deep(.form-control),
-:deep(.form-select) {
-  border-radius: 8px;
-  border-color: var(--dc-border-subtle);
-  transition: var(--dc-transition-fast);
+:deep(.visual-template-rule-drag-handle) {
+  padding: 0.25rem;
+  color: var(--adm-soft);
+  cursor: grab;
+  opacity: 0.6;
 }
 
-:deep(.form-control:focus),
-:deep(.form-select:focus) {
-  border-color: rgba(59, 130, 246, 0.55) !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+:deep(.visual-template-rule-drag-handle:hover) {
+  color: var(--section-accent-color);
+  opacity: 1;
 }
 </style>

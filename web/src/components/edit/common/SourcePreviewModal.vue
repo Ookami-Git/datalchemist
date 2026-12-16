@@ -172,10 +172,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="show" class="modal fade show d-block source-preview-modal" tabindex="-1" role="dialog" aria-modal="true" @click.self="emit('close')">
+  <div v-if="show" class="modal fade show d-block adm-modal adm-scope source-preview-modal" tabindex="-1" role="dialog" aria-modal="true" @click.self="emit('close')">
     <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
-      <div class="modal-content shadow-lg border-0">
-        <div class="modal-header border-0 bg-body-tertiary flex-wrap gap-2">
+      <div class="modal-content">
+        <div class="modal-header flex-wrap">
           <h5 class="modal-title d-flex align-items-center gap-2 me-auto">
             <i class="bi bi-database-fill-gear text-primary"></i>
             <span>
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="modal-footer border-0 bg-body-tertiary">
+        <div class="modal-footer">
           <button type="button" class="btn btn-secondary" @click="emit('close')">
             {{ $t('global.close', 'Fermer') }}
           </button>

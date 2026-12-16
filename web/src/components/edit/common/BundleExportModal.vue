@@ -294,11 +294,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div v-if="show" class="modal fade show d-block edit-bundle-modal" tabindex="-1" role="dialog" aria-modal="true"
+    <div v-if="show" class="modal fade show d-block adm-modal adm-scope edit-bundle-modal" tabindex="-1" role="dialog" aria-modal="true"
         @click.self="emit('close')">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl" role="document">
-            <div class="modal-content shadow-lg border-0">
-                <div class="modal-header border-0 bg-body-tertiary">
+            <div class="modal-content">
+                <div class="modal-header">
                     <h5 class="modal-title d-flex align-items-center gap-2">
                         <i class="bi bi-box-arrow-down"></i>
                         <span v-if="step === 'select'">{{ $t('edit.bundle.export.header') }}</span>
@@ -434,7 +434,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
 
-                <div class="modal-footer border-0 bg-body-tertiary">
+                <div class="modal-footer">
                     <span v-if="step === 'select' && includesSecrets" class="me-auto small text-secondary">
                         <i class="bi bi-shield-lock me-1"></i>{{ $t('edit.bundle.export.secretshint') }}
                     </span>

@@ -23,7 +23,8 @@
       "fetch_items": "Error while fetching items",
       "fetch_views": "Error while fetching views",
       "fetch_secrets": "Error while fetching secrets"
-    }
+    },
+    "save_and_preview": "Save and preview"
   },
   "auth": {
     "message": "Please enter your username and password",
@@ -685,7 +686,36 @@
       "reset": "Reset filters"
     },
     "secrets_disabled_help": "Creating and editing secrets is disabled on this instance.",
-    "error_unknown": "Unknown error"
+    "error_unknown": "Unknown error",
+    "rename": "Rename",
+    "state": {
+      "saved": "Saved",
+      "modified": "Unsaved"
+    },
+    "linked_sources": {
+      "pick": "Link a source…",
+      "none": "No linked source.",
+      "raw_data": "Raw data",
+      "get_load_error": "Unable to load the GET variables of this source.",
+      "get_save_error": "Unable to save the GET variables.",
+      "all_linked": "All sources are already linked",
+      "preview": "Preview the data",
+      "open": "Open the source in a new tab",
+      "unlink": "Unlink this source",
+      "raw_data_hint": "Data of all linked sources, as the item receives it"
+    },
+    "save_shortcut": "Save (Ctrl+S)",
+    "help": {
+      "open": "Help",
+      "hint": "Open the cheat sheet (F1)",
+      "title": "Cheat sheet",
+      "search": "Search a variable, a filter, an example…",
+      "topics": "Topics",
+      "empty": "No result for “{query}”.",
+      "full_doc": "Full documentation",
+      "insert": "Insert",
+      "inserted": "Inserted"
+    }
   },
   "templateVariables": {
     "title": "Available variables",
@@ -744,7 +774,9 @@
       "selected": "Selected template",
       "change": "Change template",
       "convert_to_free": "Convert to free mode",
-      "convert_confirm": "Converting this item to free mode will generate HTML and JavaScript from the current template. After saving, you will not be able to switch it back to template mode. Continue?"
+      "convert_confirm": "Converting this item to free mode will generate HTML and JavaScript from the current template. After saving, you will not be able to switch it back to template mode. Continue?",
+      "change_title": "Change template?",
+      "change_text": "Settings that exist in both templates (title, collection, colour…) are kept. The others are lost and the new template will need completing. Nothing is saved until you save."
     },
     "visual": {
       "configuration": "Data configuration",
@@ -799,6 +831,35 @@
         "orderDirection": "Sort direction",
         "globalVariables": "Global variables",
         "loopVariables": "Loop variables"
+      },
+      "ui": {
+        "incomplete": "Configuration to complete",
+        "to_complete": "To complete",
+        "columns_first": "Configure the table columns first",
+        "none": "None",
+        "custom": "Custom",
+        "custom_color": "Custom colour",
+        "find_key": "Find a key",
+        "loading": "Loading…",
+        "no_key": "No key detected in the first element.",
+        "add_rule": "Add a rule",
+        "add_variable": "Add a variable",
+        "variable_name": "name",
+        "variable_name_rule": "Letters, digits and _ only. The name must start with a letter or _.",
+        "or": "or",
+        "op": {
+          "lt": "Less than",
+          "lte": "Less than or equal to",
+          "gt": "Greater than",
+          "gte": "Greater than or equal to",
+          "between": "Between",
+          "eq": "Equal to",
+          "neq": "Different from",
+          "contains": "Contains",
+          "not_contains": "Does not contain",
+          "empty": "Is empty",
+          "not_empty": "Is not empty"
+        }
       }
     },
     "mode_label": "Editing mode",
@@ -855,7 +916,9 @@
     },
     "javascript": {
       "description": "The JavaScript code is executed after the HTML code and can use Nunjucks. It is important to note that each datalchemist object can contain its own associated JavaScript code, so it is recommended to avoid potential conflicts with other objects by using unique variable or function names and minimizing the impact on the global environment."
-    }
+    },
+    "split": "Both",
+    "split_hint": "Show HTML and JavaScript side by side"
   },
   "editsource": {
     "type": {
@@ -884,7 +947,7 @@
     "format": "Format",
     "database": {
       "connection": "Database connection string",
-      "helper": "See the help on the right for more information about the connection string syntax.",
+      "helper": "Connection string example:",
       "query": "SQL query"
     },
     "file": {
@@ -910,13 +973,19 @@
       "method": "Method",
       "data": "Data (Body request)",
       "key": "Key",
-      "value": "Value"
+      "value": "Value",
+      "add_header": "Add a header",
+      "show_value": "Show value",
+      "hide_value": "Hide value"
     },
     "text": {
-      "helper": "Enter the item in the selected language. The JINJA syntax is valid."
+      "helper": "Enter the item in the selected language. The JINJA syntax is valid.",
+      "content": "Content"
     },
     "loop": "Loop",
-    "loopinfo": "More information"
+    "loopinfo": "More information",
+    "loop_help_1": "In the loop, the value of each row is available with {token}.",
+    "loop_help_2": "For example, if the loop source returns the fields {id} and {name}, use {idToken} and {nameToken} in the other fields."
   },
   "editview": {
     "header": "View",
@@ -932,12 +1001,29 @@
     "header_item": "Header item",
     "size": "Item size",
     "item": "Item",
-    "addrow": "Add row",
-    "additem": "Add item",
-    "removerow": "Remove row",
+    "addrow": "Add a row",
+    "additem": "Add an item",
+    "removerow": "Remove the row",
     "removeitem": "Remove item",
     "float": "Float",
-    "resize": "Adjusted sizing"
+    "resize": "Adjusted sizing",
+    "choose_item": "Choose an item…",
+    "open_item": "Open the item in a new tab",
+    "title_placeholder": "Title (optional)",
+    "move_up": "Move the row up",
+    "move_down": "Move the row down",
+    "move_left": "Move left",
+    "move_right": "Move right",
+    "usage_hint": "Columns used out of the 12 of the row",
+    "resize_hint": "Drag to change the width",
+    "empty_title": "This view is empty",
+    "empty_rows": "Add a row to place your first items.",
+    "empty_grid": "Add an item, then move and resize it with the mouse.",
+    "grid_hint": "Drag an item by its header, resize it by its edges.",
+    "float_help": "On: an item stays where it is dropped. Off: items move up to fill the gaps.",
+    "to_rows_title": "Switch to rows?",
+    "to_rows_text": "The grid will be converted to rows: items are grouped by starting line, and their height, free position and fitted sizing are lost. Nothing is saved until you save.",
+    "to_rows_confirm": "Convert to rows"
   },
   "home": {
     "welcome": "Welcome to DataChemist",

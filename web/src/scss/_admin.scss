@@ -2138,6 +2138,461 @@ button.adm-option {
   font-size: 0.7rem;
 }
 
+/* ---- Écrans d'édition (source, objet, vue) ---- */
+
+/* Titre du bandeau modifiable en place : le nom de l'élément. */
+.adm-hero-edit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin: 0;
+
+  i {
+    color: var(--adm-soft);
+    font-size: 0.95rem;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+  }
+
+  &:hover i,
+  &:focus-within i {
+    opacity: 1;
+  }
+}
+
+.adm-hero-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--adm-ink);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--bs-border-color);
+  }
+
+  &:focus {
+    border-color: rgba(var(--adm-c), 0.65);
+    background: var(--bs-body-bg);
+    box-shadow: 0 0 0 3px rgba(var(--adm-c), 0.18);
+    outline: none;
+  }
+}
+
+/* Actions sous le titre, du côté de la zone de travail ; les pastilles
+   d'information vont à droite du bandeau. */
+.adm-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Bandeau réduit à une ligne : retour, icône, nom, actions, puis les pastilles. */
+.adm-hero.is-compact {
+  gap: 0.6rem 0.9rem;
+  padding: 0.85rem 1.25rem;
+
+  &::after {
+    display: none;
+  }
+
+  .adm-hero-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.85rem;
+    font-size: 1.2rem;
+  }
+
+  .adm-hero-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .adm-hero-title,
+  .adm-hero-input {
+    font-size: 1.35rem;
+  }
+
+  /* Le champ du nom épouse son texte : les actions restent collées au nom. */
+  .adm-hero-edit {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .adm-hero-input {
+    flex: 0 1 auto;
+    width: 16rem;
+    min-width: 8rem;
+    max-width: 32rem;
+    field-sizing: content;
+  }
+
+  .adm-hero-meta {
+    margin-top: 0;
+  }
+
+  .adm-hero-side {
+    gap: 0.4rem;
+  }
+
+  .adm-btn {
+    padding: 0.45rem 0.95rem;
+  }
+}
+
+.adm-hero-back {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  color: var(--adm-soft);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--adm-fill);
+    color: var(--adm-ink);
+  }
+}
+
+/* Zone de travail à gauche, panneaux d'aide à droite. */
+.adm-grid.is-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+}
+
+@media (max-width: 1399.98px) {
+  .adm-grid.is-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.adm-stack.is-tight {
+  gap: 0.75rem;
+  align-items: flex-start;
+
+  > .adm-input,
+  > div {
+    align-self: stretch;
+  }
+}
+
+a.adm-btn {
+  text-decoration: none;
+}
+
+button.adm-link {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.adm-field > .adm-filters {
+  align-self: flex-start;
+}
+
+/* Liste de couples clé / valeur (en-têtes HTTP). */
+.adm-kv {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--adm-line);
+  border-radius: 0.8rem;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0.5rem 0.4rem 0.85rem;
+    border-bottom: 1px solid var(--adm-line);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  code {
+    overflow: hidden;
+    color: var(--adm-ink);
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  code:first-child {
+    color: rgb(var(--adm-c));
+    font-weight: 600;
+  }
+}
+
+/* Éditeur d'objet en mode libre : HTML et JavaScript côte à côte. */
+.admin-edit-item-editor-stage.is-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 1199.98px) {
+  .admin-edit-item-split-tab {
+    display: none;
+  }
+
+  .admin-edit-item-editor-stage.is-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Variante où chaque couple se modifie sur place. */
+.adm-kv.is-editable {
+  gap: 0.4rem;
+  border: 0;
+  border-radius: 0;
+
+  li {
+    gap: 0.5rem;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  li > .adm-input:first-child {
+    color: rgb(var(--adm-c));
+    font-weight: 600;
+  }
+}
+
+.adm-form > .adm-switch {
+  align-self: flex-start;
+}
+
+.adm-subtitle .adm-count {
+  letter-spacing: 0;
+}
+
+/* ---- Outils internes de l'éditeur ----
+   Les éditeurs (template visuel, grille de vue, sélecteurs, fenêtres
+   d'aperçu et d'import/export) gardent leurs contrôles Bootstrap : cette
+   couche les aligne sur le socle. Une fenêtre hors de `.adm` reçoit aussi
+   les variables. */
+.adm-scope,
+.adm-modal {
+  --adm-radius: var(--dc-card-radius, 16px);
+  --adm-ink: var(--bs-emphasis-color);
+  --adm-soft: var(--bs-secondary-color);
+  --adm-line: var(--dc-border-subtle, var(--bs-border-color));
+  --adm-fill: rgba(var(--bs-body-color-rgb), 0.045);
+}
+
+.modal.adm-scope:not(.adm),
+.adm-modal:not(.adm) {
+  --adm-c: 59, 130, 246;
+}
+
+.adm-scope {
+  .form-control,
+  .form-select {
+    border-color: var(--bs-border-color);
+    border-radius: 0.75rem;
+    background-color: var(--bs-body-bg);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:focus {
+      border-color: rgba(var(--adm-c), 0.65);
+      box-shadow: 0 0 0 3px rgba(var(--adm-c), 0.18);
+    }
+  }
+
+  .form-control-sm,
+  .form-select-sm,
+  .input-group-sm > .form-control,
+  .input-group-sm > .form-select,
+  .input-group-sm > .input-group-text,
+  .input-group-sm > .btn {
+    border-radius: 0.6rem;
+  }
+
+  /* Dans un groupe, seuls les bords extérieurs restent arrondis. */
+  .input-group > :not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .input-group > :not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .input-group-text {
+    border-color: var(--bs-border-color);
+    background-color: var(--adm-fill);
+    color: var(--adm-soft);
+  }
+
+  .form-label {
+    margin-bottom: 0.35rem;
+    color: var(--adm-ink);
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .form-text {
+    color: var(--adm-soft);
+    font-size: 0.82rem;
+  }
+
+  .form-check-input:checked {
+    border-color: rgb(var(--adm-c));
+    background-color: rgb(var(--adm-c));
+  }
+
+  .form-check-input:focus {
+    border-color: rgba(var(--adm-c), 0.65);
+    box-shadow: 0 0 0 3px rgba(var(--adm-c), 0.18);
+  }
+
+  .btn {
+    --bs-btn-border-radius: 0.75rem;
+    --bs-btn-font-weight: 600;
+  }
+
+  .btn-sm {
+    --bs-btn-border-radius: 0.65rem;
+  }
+
+  .btn-primary,
+  .btn-success {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: rgb(var(--adm-c));
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: rgba(var(--adm-c), 0.85);
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: rgba(var(--adm-c), 0.78);
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: rgb(var(--adm-c));
+    --bs-btn-disabled-border-color: transparent;
+    --bs-btn-focus-shadow-rgb: var(--adm-c);
+  }
+
+  .btn-success {
+    --adm-c: 16, 185, 129;
+  }
+
+  .btn-outline-primary,
+  .btn-outline-success {
+    --bs-btn-color: var(--adm-ink);
+    --bs-btn-bg: rgba(var(--adm-c), 0.12);
+    --bs-btn-border-color: rgba(var(--adm-c), 0.3);
+    --bs-btn-hover-color: var(--adm-ink);
+    --bs-btn-hover-bg: rgba(var(--adm-c), 0.2);
+    --bs-btn-hover-border-color: rgba(var(--adm-c), 0.45);
+    --bs-btn-active-color: var(--adm-ink);
+    --bs-btn-active-bg: rgba(var(--adm-c), 0.26);
+    --bs-btn-active-border-color: rgba(var(--adm-c), 0.5);
+    --bs-btn-disabled-color: var(--adm-soft);
+    --bs-btn-disabled-border-color: var(--adm-line);
+    --bs-btn-focus-shadow-rgb: var(--adm-c);
+  }
+
+  .btn-outline-success {
+    --adm-c: 16, 185, 129;
+  }
+
+  .btn-secondary,
+  .btn-light,
+  .btn-outline-secondary {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-bg: var(--bs-body-bg);
+    --bs-btn-border-color: var(--adm-line);
+    --bs-btn-hover-color: var(--adm-ink);
+    --bs-btn-hover-bg: var(--adm-fill);
+    --bs-btn-hover-border-color: var(--bs-border-color);
+    --bs-btn-active-color: var(--adm-ink);
+    --bs-btn-active-bg: var(--adm-fill);
+    --bs-btn-active-border-color: var(--bs-border-color);
+    --bs-btn-disabled-color: var(--adm-soft);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: var(--adm-line);
+  }
+
+  .btn-outline-danger {
+    --bs-btn-bg: rgba(220, 53, 69, 0.08);
+    --bs-btn-border-color: rgba(220, 53, 69, 0.3);
+  }
+
+  .badge {
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .alert {
+    border-radius: 0.9rem;
+  }
+
+  /* Bloc posé dans une carte : un simple encadré, sans ombre ni fond propre. */
+  .adm-card .card {
+    border-color: var(--adm-line);
+    border-radius: 0.9rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .accordion {
+    --bs-accordion-bg: transparent;
+    --bs-accordion-border-color: var(--adm-line);
+    --bs-accordion-btn-color: var(--adm-ink);
+    --bs-accordion-active-color: var(--adm-ink);
+    --bs-accordion-active-bg: rgba(var(--adm-c), 0.1);
+    --bs-accordion-btn-focus-box-shadow: 0 0 0 3px rgba(var(--adm-c), 0.18);
+    --bs-accordion-btn-padding-x: 1.25rem;
+    --bs-accordion-btn-padding-y: 0.7rem;
+    --bs-accordion-body-padding-x: 1.25rem;
+  }
+
+  .accordion-button {
+    font-size: 0.92rem;
+  }
+
+  .CodeMirror {
+    border-radius: 0.8rem;
+  }
+}
+
+/* Source liée à un objet : nom, jetons à copier, variables. */
+.adm-scope .edit-item-source-entry {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--adm-line);
+  border-radius: 0.9rem;
+  background: var(--adm-fill);
+}
+
+select.adm-input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 /* ---- Écrans étroits ---- */
 
 @media (max-width: 991.98px) {
@@ -2192,4 +2647,10 @@ button.adm-option {
   .adm *::after {
     transition: none !important;
   }
+}
+
+/* Panneau Sources : l'action de l'en-tête reste à droite du titre. */
+.edit-item-sources-card .adm-card-tools {
+  flex: 0 0 auto;
+  margin-left: auto;
 }

@@ -584,7 +584,9 @@
 /* Shared edit item page styles */
 .admin-edit-item-page {
   max-width: 100%;
-  --edit-item-editor-height: clamp(340px, calc(100dvh - 20.5rem), 700px);
+  /* L'éditeur de code descend jusqu'au bas de l'écran : 14.85rem couvre le
+     bandeau, la barre d'onglets et les marges ; 340px reste le minimum. */
+  --edit-item-editor-height: max(340px, calc(100dvh - 14.85rem));
   --edit-item-accent-rgb: 13, 110, 253;
 
   .text-gradient {
@@ -2186,7 +2188,7 @@ body.item-preview-modal-open {
 /* Pages d'édition : écrans étroits */
 @media (max-width: 991.98px) {
   .admin-edit-item-page {
-    --edit-item-editor-height: clamp(300px, calc(100dvh - 21.5rem), 560px);
+    --edit-item-editor-height: max(300px, calc(100dvh - 14.85rem));
   }
 
   .admin-edit-source-page {
