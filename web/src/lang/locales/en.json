@@ -7,7 +7,6 @@
     "password": "Password",
     "yes": "Yes",
     "no": "No",
-    "groups": "Groups",
     "add": "Add",
     "remove": "Remove",
     "copy": "Copy",
@@ -15,19 +14,10 @@
     "duplicate": "Duplicate",
     "edit": "Edit",
     "preview": "Preview",
-    "preview_saved_hint": "Preview of the saved version",
     "no_headers_hint": "No headers configured",
-    "error": {
-      "unknown": "Unknown error",
-      "fetch_sources": "Error while fetching sources",
-      "fetch_items": "Error while fetching items",
-      "fetch_views": "Error while fetching views",
-      "fetch_secrets": "Error while fetching secrets"
-    },
     "save_and_preview": "Save and preview"
   },
   "auth": {
-    "message": "Please enter your username and password",
     "button": "Login",
     "or": "or",
     "gitlab": "Sign in with GitLab"
@@ -57,8 +47,6 @@
     "parameters": "Settings",
     "security": "Security",
     "language": "Language",
-    "languageEnglish": "English",
-    "languageFrench": "French",
     "theme": "Theme",
     "defaultPreview": "System theme",
     "savesuccess": "Profile saved successfully",
@@ -74,7 +62,6 @@
       "pending": "Pending changes",
       "synced": "Everything is saved",
       "name": "Name",
-      "theme": "Theme",
       "lang": "Language",
       "bg": "Background",
       "dark": "Dark",
@@ -95,27 +82,16 @@
       "subtitle": "Configure menu structure and links",
       "status": {
         "valid": "Menu is ready to save",
-        "invalid": "Menu has errors",
         "saved": "Menu saved",
         "incomplete": "{count} incomplete entry(ies)",
         "incompleteEntry": "Missing label or destination",
         "entries": "Entries"
       },
       "editor": {
-        "title": "Navigation editor",
-        "help": "Add, order, and configure menu items, then save your changes."
-      },
-      "guide": {
-        "title": "Quick reference",
-        "resources": "Useful links",
-        "example": "Example",
-        "visualHelp": "Changes are saved in the format compatible with your existing menu. Add a submenu to group links one level deep."
+        "title": "Navigation editor"
       },
       "empty": "Your navigation bar does not contain any items yet.",
       "untitled": "Untitled item",
-      "item": {
-        "divider": "Divider"
-      },
       "types": {
         "link": "Link",
         "submenu": "Submenu",
@@ -127,10 +103,6 @@
         "chooseView": "Choose a view…",
         "custom": "Other internal path"
       },
-      "preview": {
-        "title": "Live preview",
-        "help": "Immediately reflects unsaved changes."
-      },
       "fields": {
         "name": "Label",
         "namePlaceholder": "For example, Dashboard",
@@ -141,46 +113,23 @@
         "view": "Internal view",
         "externalUrl": "External address",
         "icon": "Icon",
-        "divider": "Divider",
         "external": "External link",
         "newtab": "Open in a new tab",
         "iconHelp": "Click an icon to pick it. A CSS class can also be typed directly. Online catalogues:"
-      },
-      "submenu": {
-        "title": "Submenu"
       },
       "actions": {
         "add": "Add item",
         "addFirst": "Add first item",
         "dropAtEnd": "Drop here to add to the end",
-        "addSubmenu": "Add submenu",
-        "removeSubmenu": "Remove submenu",
         "addSubitem": "Add link",
-        "makeLink": "Convert to link",
         "order": "Reorder item"
       },
       "resources": {
         "bootstrapIcons": "Bootstrap Icons",
         "fontAwesome": "Font Awesome"
       },
-      "rules": {
-        "name": "Label displayed in navigation",
-        "link": "Internal destination (/view/...) or external URL",
-        "icon": "Icon CSS class (example: bi bi-grid)",
-        "subitems": "Child entries list (single nesting level)",
-        "external": "Marks a link as external to the app",
-        "divider": "Adds a visual separator",
-        "newtab": "Opens the link in a new tab"
-      },
       "error": {
-        "load": "The current menu configuration could not be read. You can create a new list.",
-        "yaml": "The YAML code contains syntax errors",
-        "req-name": "The \"name\" key is required",
-        "req-boolean": "The value must be a boolean (true/false)",
-        "req-array": "The value must be a YAML array",
-        "req-string": "The value must be a text",
-        "subitems": "The imbrication of \"subitems\" is not supported",
-        "unknown-key": "The following key is not supported"
+        "load": "The current menu configuration could not be read. You can create a new list."
       },
       "config": {
         "title": "Selected entry",
@@ -194,7 +143,6 @@
       "header": "Users",
       "subtitle": "Manage accounts, authentication type, and group membership",
       "total": "Users",
-      "tablehint": "Edit profiles, assign groups, and remove unused accounts",
       "user": "User",
       "type": "Connection type",
       "groups": "Groups",
@@ -205,9 +153,7 @@
       "local": "Local",
       "ldap": "LDAP",
       "edituser": "Edit user",
-      "changegroups": "Change user groups",
       "deleteuser": "Delete user",
-      "preview": "Preview user",
       "password": "Password",
       "askdelete": "Are you sure you want to delete the user",
       "gitlab": "GitLab",
@@ -228,7 +174,6 @@
       "header": "Groups",
       "subtitle": "Manage groups and their descriptions",
       "total": "Groups",
-      "tablehint": "Create, edit, and remove available groups",
       "name": "Group name",
       "description": "Description",
       "addgroup": "Add group",
@@ -263,7 +208,6 @@
       "subtitle": "Define which views are public or restricted to groups",
       "total": "Views",
       "protectedcount": "Protected",
-      "tablehint": "Enable protection on a view, then select allowed groups",
       "view": "View",
       "status": "Status",
       "groupsallow": "Allowed groups",
@@ -271,7 +215,6 @@
       "protected": "Protected",
       "public": "Public",
       "toggleprotection": "Toggle protection",
-      "allowgroups": "Allow groups",
       "search": "Search for a view",
       "all": "All",
       "publiccount": "Public",
@@ -288,7 +231,6 @@
         "title": "Git connector (GitLab / GitHub)",
         "description": "The repository mirrors the server content: sources, items, views and secrets, identifiers preserved. Every local change is pushed automatically, every repository change is pulled. Anything changed on both sides becomes a conflict to settle here.",
         "saved": "Configuration saved",
-        "copied": "Address copied",
         "state": {
           "disabled": "Inactive",
           "enabled": "Synchronization active",
@@ -398,7 +340,6 @@
         "title": "GitLab connector (OAuth2 / OpenID Connect)",
         "description": "Users sign in with their GitLab account. On every sign-in, their GitLab groups are compared with the links declared on local groups: matching memberships are granted, the ones that no longer match are revoked. An account is created on first sign-in, provided at least one linked group matches; no local group is ever created.",
         "saved": "Configuration saved",
-        "copied": "Address copied",
         "state": {
           "disabled": "Inactive",
           "enabled": "Authentication active",
@@ -420,10 +361,6 @@
           "minAccessLevel": "Minimum access level in the group",
           "minAccessLevelClaims": "Without API reads, GitLab only distinguishes Developer, Maintainer and Owner: a lower threshold accepts any membership.",
           "scopes": "Scopes to grant the GitLab application: {scopes}",
-          "unchanged": "Unchanged (leave empty to keep)",
-          "clear": "Clear",
-          "notSet": "Not set",
-          "set": "Set",
           "groups": {
             "application": "GitLab application",
             "callback": "Callback address",
@@ -719,10 +656,6 @@
   },
   "templateVariables": {
     "title": "Available variables",
-    "context": {
-      "item": "Central reference for item templates and linked source data.",
-      "source": "Central reference for source templates, dependencies, and loops."
-    },
     "scope": {
       "items_sources": "Items / sources",
       "sources_only": "Sources",
@@ -747,8 +680,6 @@
     "help": "These values are only used in previews and editors.",
     "source_title": "Source GET variables",
     "source_help": "Values saved with the source and used by default in previews and editors.",
-    "object_variable_title": "GET variables",
-    "object_variable_help": "Local override for this item variable. By default, the source value is used.",
     "default_placeholder": "Default value"
   },
   "edititem": {
@@ -764,11 +695,8 @@
     "preview_query_placeholder": "var=value&lang=en",
     "preview_reload": "Reload",
     "templates": {
-      "open": "Templates",
       "title": "Template library",
       "subtitle": "Choose a template, then enter its data.",
-      "choose": "Choose a template",
-      "demo": "Preview",
       "unavailable": "This template is no longer available. Choose another one.",
       "use": "Use this template",
       "selected": "Selected template",
@@ -780,9 +708,6 @@
     },
     "visual": {
       "configuration": "Data configuration",
-      "template_placeholder": "{'{{ total_revenue }} $'}",
-      "data_path_placeholder": "items",
-      "options_section": "Options & Features",
       "fields": {
         "title": "Title",
         "value": "Value",
@@ -862,12 +787,9 @@
         }
       }
     },
-    "mode_label": "Editing mode",
     "global": {
       "syntax": "Syntax",
-      "examples": "Examples",
-      "documentation": "Integrated documentation",
-      "docsbytype": "Each section contains its own dedicated documentation"
+      "examples": "Examples"
     },
     "bootstrap": {
       "description": "Use Bootstrap classes in your HTML code to unify and customize the visual rendering of your items. The documentation contains many examples for each desired rendering."
@@ -921,13 +843,6 @@
     "split_hint": "Show HTML and JavaScript side by side"
   },
   "editsource": {
-    "type": {
-      "file": "File",
-      "url": "URL",
-      "execute": "Execute a command or a script",
-      "database": "Database",
-      "text": "Creation"
-    },
     "debug": {
       "title": "Loading diagnostics",
       "all_ok": "no source | {n} source loaded without error | {n} sources loaded without error",

@@ -2559,33 +2559,13 @@ button.adm-link {
     box-shadow: none;
   }
 
-  .accordion {
-    --bs-accordion-bg: transparent;
-    --bs-accordion-border-color: var(--adm-line);
-    --bs-accordion-btn-color: var(--adm-ink);
-    --bs-accordion-active-color: var(--adm-ink);
-    --bs-accordion-active-bg: rgba(var(--adm-c), 0.1);
-    --bs-accordion-btn-focus-box-shadow: 0 0 0 3px rgba(var(--adm-c), 0.18);
-    --bs-accordion-btn-padding-x: 1.25rem;
-    --bs-accordion-btn-padding-y: 0.7rem;
-    --bs-accordion-body-padding-x: 1.25rem;
-  }
+  
 
-  .accordion-button {
-    font-size: 0.92rem;
-  }
+  
 
   .CodeMirror {
     border-radius: 0.8rem;
   }
-}
-
-/* Source liée à un objet : nom, jetons à copier, variables. */
-.adm-scope .edit-item-source-entry {
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--adm-line);
-  border-radius: 0.9rem;
-  background: var(--adm-fill);
 }
 
 select.adm-input {

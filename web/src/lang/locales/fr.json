@@ -7,7 +7,6 @@
     "password": "Mot de passe",
     "yes": "Oui",
     "no": "Non",
-    "groups": "Groupes",
     "add": "Ajouter",
     "remove": "Supprimer",
     "copy": "Copier",
@@ -15,19 +14,10 @@
     "duplicate": "Dupliquer",
     "edit": "Modifier",
     "preview": "Aperçu",
-    "preview_saved_hint": "Aperçu de la version sauvegardée",
     "no_headers_hint": "Aucun en-tête configuré",
-    "error": {
-      "unknown": "Erreur inconnue",
-      "fetch_sources": "Erreur lors de la récupération des sources",
-      "fetch_items": "Erreur lors de la récupération des objets",
-      "fetch_views": "Erreur lors de la récupération des vues",
-      "fetch_secrets": "Erreur lors de la récupération des secrets"
-    },
     "save_and_preview": "Enregistrer et prévisualiser"
   },
   "auth": {
-    "message": "Veuillez saisir votre identifiant et mot de passe",
     "button": "Connexion",
     "or": "ou",
     "gitlab": "Se connecter avec GitLab"
@@ -57,8 +47,6 @@
     "parameters": "Paramètres",
     "security": "Sécurité",
     "language": "Langue",
-    "languageEnglish": "Anglais",
-    "languageFrench": "Français",
     "theme": "Thème",
     "defaultPreview": "Thème système",
     "savesuccess": "Profil sauvegardé avec succès",
@@ -74,7 +62,6 @@
       "pending": "Modifications en attente",
       "synced": "Tout est sauvegardé",
       "name": "Nom",
-      "theme": "Thème",
       "lang": "Langue",
       "bg": "Arrière plan",
       "dark": "Sombre",
@@ -95,27 +82,16 @@
       "subtitle": "Configurez la structure du menu et ses liens",
       "status": {
         "valid": "Le menu est prêt à être enregistré",
-        "invalid": "Le menu contient des erreurs",
         "saved": "Menu enregistré",
         "incomplete": "{count} entrée(s) incomplète(s)",
         "incompleteEntry": "Libellé ou destination manquant",
         "entries": "Entrées"
       },
       "editor": {
-        "title": "Éditeur de navigation",
-        "help": "Ajoutez, organisez et configurez les éléments du menu, puis enregistrez vos modifications."
-      },
-      "guide": {
-        "title": "Référence rapide",
-        "resources": "Liens utiles",
-        "example": "Exemple",
-        "visualHelp": "Les changements sont enregistrés au format compatible avec votre menu existant. Ajoutez un sous-menu pour regrouper des liens sur un seul niveau."
+        "title": "Éditeur de navigation"
       },
       "empty": "Votre barre de navigation ne contient encore aucun élément.",
       "untitled": "Élément sans titre",
-      "item": {
-        "divider": "Séparateur"
-      },
       "types": {
         "link": "Lien",
         "submenu": "Sous-menu",
@@ -127,10 +103,6 @@
         "chooseView": "Choisir une vue…",
         "custom": "Autre chemin interne"
       },
-      "preview": {
-        "title": "Aperçu en direct",
-        "help": "Reflète immédiatement les modifications non enregistrées."
-      },
       "fields": {
         "name": "Libellé",
         "namePlaceholder": "Ex. Tableau de bord",
@@ -141,46 +113,23 @@
         "view": "Vue interne",
         "externalUrl": "Adresse externe",
         "icon": "Icône",
-        "divider": "Séparateur",
         "external": "Lien externe",
         "newtab": "Ouvrir dans un nouvel onglet",
         "iconHelp": "Cliquez sur une icône pour la choisir. Une classe CSS peut aussi être saisie directement. Catalogues en ligne :"
-      },
-      "submenu": {
-        "title": "Sous-menu"
       },
       "actions": {
         "add": "Ajouter un élément",
         "addFirst": "Ajouter le premier élément",
         "dropAtEnd": "Déposer ici pour ajouter à la fin",
-        "addSubmenu": "Ajouter un sous-menu",
-        "removeSubmenu": "Retirer le sous-menu",
         "addSubitem": "Ajouter un lien",
-        "makeLink": "Transformer en lien",
         "order": "Réorganiser l'élément"
       },
       "resources": {
         "bootstrapIcons": "Bootstrap Icons",
         "fontAwesome": "Font Awesome"
       },
-      "rules": {
-        "name": "Libellé affiché dans la navigation",
-        "link": "Destination interne (/view/...) ou URL externe",
-        "icon": "Classe CSS d'icône (exemple: bi bi-grid)",
-        "subitems": "Liste d'entrées enfant (un seul niveau)",
-        "external": "Indique un lien externe à l'application",
-        "divider": "Ajoute un séparateur visuel",
-        "newtab": "Ouvre le lien dans un nouvel onglet"
-      },
       "error": {
-        "load": "La configuration actuelle du menu n'a pas pu être lue. Vous pouvez créer une nouvelle liste.",
-        "yaml": "Le code YAML comporte des erreurs de syntaxe",
-        "req-name": "La clé \"name\" est requise",
-        "req-boolean": "La valeur doit être un booléen (true/false)",
-        "req-array": "La valeur doit être un tableau YAML",
-        "req-string": "La valeur doit être de type texte",
-        "subitems": "L'imbrication de \"subitems\" n'est pas supportée",
-        "unknown-key": "La clé suivante n'est pas supportée"
+        "load": "La configuration actuelle du menu n'a pas pu être lue. Vous pouvez créer une nouvelle liste."
       },
       "config": {
         "title": "Entrée sélectionnée",
@@ -194,7 +143,6 @@
       "header": "Utilisateurs",
       "subtitle": "Gérez les comptes, le type d'authentification et les groupes",
       "total": "Utilisateurs",
-      "tablehint": "Modifiez les profils, assignez les groupes et supprimez les comptes inutiles",
       "user": "Utilisateur",
       "type": "Type de connexion",
       "groups": "Groupes",
@@ -205,9 +153,7 @@
       "local": "Local",
       "ldap": "LDAP",
       "edituser": "Modifier l'utilisateur",
-      "changegroups": "Modifier les groupes",
       "deleteuser": "Supprimer l'utilisateur",
-      "preview": "Prévisualisation de l'utilisateur",
       "password": "Mot de passe",
       "askdelete": "Êtes-vous sûr de vouloir supprimer l'utilisateur",
       "gitlab": "GitLab",
@@ -228,7 +174,6 @@
       "header": "Groupes",
       "subtitle": "Administrez les groupes et leurs descriptions",
       "total": "Groupes",
-      "tablehint": "Créez, modifiez ou supprimez les groupes disponibles",
       "name": "Nom du groupe",
       "description": "Description",
       "addgroup": "Ajouter le groupe",
@@ -263,7 +208,6 @@
       "subtitle": "Définissez quelles vues sont publiques ou réservées à des groupes",
       "total": "Vues",
       "protectedcount": "Protégées",
-      "tablehint": "Activez la protection d'une vue puis choisissez les groupes autorisés",
       "view": "Vue",
       "status": "État",
       "groupsallow": "Groupes autorisés",
@@ -271,7 +215,6 @@
       "protected": "Protégée",
       "public": "Publique",
       "toggleprotection": "Activer ou désactiver la protection",
-      "allowgroups": "Autoriser des groupes",
       "search": "Rechercher une vue",
       "all": "Toutes",
       "publiccount": "Publiques",
@@ -288,7 +231,6 @@
         "title": "Connecteur Git (GitLab / GitHub)",
         "description": "Le dépôt est le miroir du contenu du serveur : sources, objets, vues et secrets, identifiants conservés. Chaque modification locale est poussée automatiquement, chaque modification du dépôt est récupérée. Ce qui change des deux côtés devient un conflit à arbitrer ici.",
         "saved": "Configuration enregistrée",
-        "copied": "Adresse copiée",
         "state": {
           "disabled": "Inactif",
           "enabled": "Synchronisation active",
@@ -398,7 +340,6 @@
         "title": "Connecteur GitLab (OAuth2 / OpenID Connect)",
         "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Un compte est créé à la première connexion, à condition qu'au moins un groupe lié corresponde ; aucun groupe local n'est jamais créé.",
         "saved": "Configuration enregistrée",
-        "copied": "Adresse copiée",
         "state": {
           "disabled": "Inactif",
           "enabled": "Authentification active",
@@ -420,10 +361,6 @@
           "minAccessLevel": "Niveau d'accès minimal dans le groupe",
           "minAccessLevelClaims": "Sans lecture par l'API, GitLab ne distingue que Developer, Maintainer et Owner : un seuil plus bas accepte toute appartenance.",
           "scopes": "Scopes à accorder à l'application GitLab : {scopes}",
-          "unchanged": "Inchangé (laisser vide pour conserver)",
-          "clear": "Effacer",
-          "notSet": "Non renseigné",
-          "set": "Renseigné",
           "groups": {
             "application": "Application GitLab",
             "callback": "Adresse de retour",
@@ -719,10 +656,6 @@
   },
   "templateVariables": {
     "title": "Variables disponibles",
-    "context": {
-      "item": "Référence centralisée pour les templates d'objet et les données des sources liées.",
-      "source": "Référence centralisée pour les templates de source, les dépendances et les boucles."
-    },
     "scope": {
       "items_sources": "Objets / sources",
       "sources_only": "Sources",
@@ -747,8 +680,6 @@
     "help": "Ces valeurs servent uniquement aux aperçus et aux éditeurs.",
     "source_title": "Variables GET de la source",
     "source_help": "Valeurs sauvegardées avec la source et utilisées par défaut dans les aperçus et les éditeurs.",
-    "object_variable_title": "Variables GET",
-    "object_variable_help": "Surcharge locale pour cette variable d'objet. Par défaut, la valeur de la source est utilisée.",
     "default_placeholder": "Valeur par défaut"
   },
   "edititem": {
@@ -764,11 +695,8 @@
     "preview_query_placeholder": "var=value&lang=fr",
     "preview_reload": "Recharger",
     "templates": {
-      "open": "Templates",
       "title": "Bibliothèque de templates",
       "subtitle": "Choisissez un template, puis renseignez ses données.",
-      "choose": "Choisir un template",
-      "demo": "Aperçu",
       "unavailable": "Ce template n'est plus disponible. Choisissez-en un autre.",
       "use": "Utiliser ce template",
       "selected": "Template sélectionné",
@@ -780,9 +708,6 @@
     },
     "visual": {
       "configuration": "Configuration des données",
-      "template_placeholder": "{'{{ total_revenue }} €'}",
-      "data_path_placeholder": "items",
-      "options_section": "Options & Fonctionnalités",
       "fields": {
         "title": "Titre",
         "value": "Valeur",
@@ -862,12 +787,9 @@
         }
       }
     },
-    "mode_label": "Mode d'édition",
     "global": {
       "syntax": "Syntaxe",
-      "examples": "Exemples",
-      "documentation": "Documentation intégrée",
-      "docsbytype": "Une documentation dédiée est disponible dans chaque section"
+      "examples": "Exemples"
     },
     "bootstrap": {
       "description": "Utilisez les classes bootstrap dans votre code HTML pour unifier et personnaliser le rendu visuel de vos objets. La documentation contient de nombreux exemples pour chaque type de rendu souhaité."
@@ -921,13 +843,6 @@
     "split_hint": "Afficher le HTML et le JavaScript côte à côte"
   },
   "editsource": {
-    "type": {
-      "file": "Fichier",
-      "url": "URL",
-      "execute": "Exécuter une commande ou un script",
-      "database": "Base de données",
-      "text": "Création"
-    },
     "debug": {
       "title": "Diagnostic de chargement",
       "all_ok": "aucune source | {n} source chargée sans erreur | {n} sources chargées sans erreur",
