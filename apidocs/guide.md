@@ -35,7 +35,7 @@ Le MCP couvre aussi tout ce que l'API permet à un jeton en dehors du contenu. C
 | Groupes | `GET /api/groups`, `POST /api/group`, `PUT` / `DELETE /api/group/:id` | `list_groups`, `save_group`, `delete_group` |
 | Appartenances | `GET /api/roles/users`, `POST /api/roles`, `DELETE /api/roles/user/:uid/group/:gid` | `list_memberships`, `set_membership` |
 | ACL des vues | `GET` / `POST /api/acl`, `DELETE /api/acl/view/:vid/group/:gid` | `list_acl`, `set_view_access` |
-| Liens vers les groupes GitLab | `GET /api/group/links`, `POST /api/group/:id/links`, `DELETE /api/group/:id/links/:lid` | `list_group_links`, `add_group_link`, `delete_group_link` |
+| Liens vers les groupes GitLab ou LDAP (`?connector=ldap`) | `GET /api/group/links`, `POST /api/group/:id/links`, `DELETE /api/group/:id/links/:lid` | `list_group_links`, `add_group_link`, `delete_group_link` |
 | Secrets | `GET /api/secrets`, `POST /api/secret`, `PUT` / `DELETE /api/secret/:id` | `list_secrets`, `save_secret`, `delete_secret` |
 | Connecteur Git | `/api/connector/git` (`status`, `test`, `enable`, `disable`, `sync`, `conflict/:kind/:id`) | `git_connector`, `git_conflict` |
 | Connecteur GitLab | `/api/connector/gitlab` (`test`, `enable`, `disable`) | `gitlab_connector` |

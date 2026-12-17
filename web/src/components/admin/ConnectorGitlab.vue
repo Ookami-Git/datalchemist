@@ -22,6 +22,7 @@ const emptyForm = () => ({
     redirect_url: '',
     use_api: false,
     min_access_level: 0,
+    auto_create: true,
 });
 
 const settings = ref(null);
@@ -305,6 +306,15 @@ onBeforeUnmount(() => {
                         <p v-if="!form.use_api" class="adm-help">
                             {{ $t('admin.connectors.gitlab.form.minAccessLevelClaims') }}
                         </p>
+                    </div>
+
+                    <div class="adm-field">
+                        <label class="adm-switch">
+                            <input type="checkbox" role="switch" v-model="form.auto_create">
+                            <span class="adm-switch-track"></span>
+                            <span class="adm-switch-label">{{ $t('admin.connectors.gitlab.form.autoCreate') }}</span>
+                        </label>
+                        <p class="adm-help">{{ $t('admin.connectors.gitlab.form.autoCreateHelp') }}</p>
                     </div>
 
                     <p class="adm-note" :style="{ '--adm-c': TONES.info }">

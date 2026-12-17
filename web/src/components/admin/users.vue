@@ -43,9 +43,9 @@ const groupsList = computed(() =>
         .sort((a, b) => a.id - b.id)
 );
 
-// Les comptes servis par un connecteur externe (GitLab) ne se créent pas ici :
-// ils apparaissent à la première connexion, leur type n'est donc affiché qu'en
-// lecture.
+// Un compte GitLab apparaît à la première connexion, ou se déclare ici quand
+// la création automatique du connecteur est désactivée ; son type ne se modifie
+// pas ensuite.
 const TYPES = {
     local: { labelKey: 'admin.users.local', icon: 'bi bi-person-lock', color: '59, 130, 246' },
     ldap: { labelKey: 'admin.users.ldap', icon: 'bi bi-diagram-3-fill', color: '139, 92, 246' },
@@ -62,6 +62,8 @@ const CREATABLE_TYPES = [
     { value: 'local', hintKey: 'admin.users.localHint' },
     { value: 'ldap', hintKey: 'admin.users.ldapHint' },
 ];
+// Types proposés à la création seulement.
+const NEW_TYPES = [...CREATABLE_TYPES, { value: 'gitlab', hintKey: 'admin.users.gitlabHint' }];
 
 const search = ref('');
 // Filtre par type de compte ; vide = tous.
@@ -102,8 +104,8 @@ const isNewUserDuplicate = computed(() => checkUsername(NewUser.value.name));
 
 const canCreateUser = computed(() => {
     const hasUsername = !!NewUser.value.name;
-    const hasValidType = NewUser.value.type === 'ldap' || NewUser.value.type === 'local';
-    const hasPasswordIfLocal = NewUser.value.type === 'ldap' || !!NewUser.value.password;
+    const hasValidType = NEW_TYPES.some((option) => option.value === NewUser.value.type);
+    const hasPasswordIfLocal = NewUser.value.type !== 'local' || !!NewUser.value.password;
     return hasUsername && hasValidType && hasPasswordIfLocal && !isNewUserDuplicate.value;
 });
 
@@ -401,7 +403,7 @@ onMounted(() => {
                     <div class="adm-field">
                         <span class="adm-label">{{ $t('admin.users.type') }}</span>
                         <div class="adm-options">
-                            <label v-for="option in CREATABLE_TYPES" :key="option.value" class="adm-option"
+                            <label v-for="option in NEW_TYPES" :key="option.value" class="adm-option"
                                 :class="{ 'is-active': NewUser.type === option.value }"
                                 :style="{ '--adm-c': typeOf(option.value).color }">
                                 <input type="radio" name="NewUserType" :value="option.value" v-model="NewUser.type">

@@ -53,7 +53,8 @@
     "save": "Save changes",
     "admin": "Administrator",
     "saveerror": "Saving failed",
-    "defaultLanguage": "Default"
+    "defaultLanguage": "Default",
+    "groups": "Groups"
   },
   "admin": {
     "header": "Settings",
@@ -166,6 +167,7 @@
       "empty": "No user",
       "localHint": "Password managed in Datalchemist",
       "ldapHint": "Authenticated by the LDAP directory",
+      "gitlabHint": "Signs in with a GitLab account",
       "passwordKeep": "Leave empty to keep the current password.",
       "groupsSelf": "You cannot change your own groups.",
       "deleteWarning": "Their roles and API tokens will be deleted. This cannot be undone."
@@ -182,7 +184,7 @@
       "nameexists": "This group name already exists",
       "askdelete": "Are you sure you want to delete the group",
       "links": {
-        "column": "GitLab groups",
+        "column": "Linked groups",
         "manage": "Link GitLab groups",
         "title": "Linked GitLab groups",
         "intro": "A linked GitLab group grants access to this local group: on every sign-in, membership is granted or revoked according to what GitLab answers. Memberships of unlinked groups stay managed by hand. No group is ever created automatically.",
@@ -195,7 +197,15 @@
         "pathHelp": "Full path, as it appears in the group URL. It changes if the group is renamed or moved.",
         "gitlabId": "Identifier",
         "gitlabIdPlaceholder": "45",
-        "gitlabIdHelp": "The numeric group id, stable across renames. It is only compared when groups are read through the API."
+        "gitlabIdHelp": "The numeric group id, stable across renames. It is only compared when groups are read through the API.",
+        "ldap": {
+          "manage": "Link LDAP groups",
+          "title": "Linked LDAP groups",
+          "intro": "A linked LDAP group grants access to this local group: on every sign-in, membership is granted or revoked according to what the directory answers, nested groups included. Memberships of unlinked groups stay managed by hand. No group is ever created automatically.",
+          "none": "No linked LDAP group.",
+          "dn": "LDAP group DN",
+          "dnHelp": "Full distinguished name of the group. Case and spaces around commas are ignored."
+        }
       },
       "new": "New group",
       "search": "Search for a group",
@@ -338,7 +348,7 @@
         "cardTitle": "GitLab Authentication",
         "cardDescription": "Users sign in with their GitLab account, and local group membership follows the GitLab groups linked to each group.",
         "title": "GitLab connector (OAuth2 / OpenID Connect)",
-        "description": "Users sign in with their GitLab account. On every sign-in, their GitLab groups are compared with the links declared on local groups: matching memberships are granted, the ones that no longer match are revoked. An account is created on first sign-in, provided at least one linked group matches; no local group is ever created.",
+        "description": "Users sign in with their GitLab account. On every sign-in, their GitLab groups are compared with the links declared on local groups: matching memberships are granted, the ones that no longer match are revoked. No local group is ever created.",
         "saved": "Configuration saved",
         "state": {
           "disabled": "Inactive",
@@ -358,6 +368,8 @@
           "redirectUrlHelp": "Only needed when a proxy rewrites the host or the scheme the server sees.",
           "useApi": "Read groups through the API (read_api scope)",
           "useApiHelp": "Without this option only the OpenID Connect claims are read: they carry group paths but no identifier, and the access level filter is coarser.",
+          "autoCreate": "Create accounts on first sign-in",
+          "autoCreateHelp": "A GitLab user with no account gets one on first sign-in, provided they belong to at least one linked GitLab group. Disabled, accounts are declared by hand.",
           "minAccessLevel": "Minimum access level in the group",
           "minAccessLevelClaims": "Without API reads, GitLab only distinguishes Developer, Maintainer and Owner: a lower threshold accepts any membership.",
           "scopes": "Scopes to grant the GitLab application: {scopes}",
@@ -418,10 +430,13 @@
           "login": "Login field",
           "user": "User",
           "password": "Password",
-          "bindHelp": "Account used to look users up in the directory. Leave both fields empty for an anonymous search.",
+          "bindHelp": "Account used to look users and their groups up in the directory. Leave both fields empty for an anonymous search.",
+          "autoCreate": "Create accounts on first sign-in",
+          "autoCreateHelp": "A directory user with no account gets one on first sign-in, provided they belong to at least one linked LDAP group.",
           "groups": {
             "server": "Server",
-            "search": "Account lookup"
+            "search": "Account lookup",
+            "groups": "Groups and accounts"
           }
         },
         "actions": {
@@ -436,6 +451,7 @@
           "bind": "Search account",
           "anonymous": "Anonymous",
           "usersHint": "LDAP accounts are not created automatically: they are declared one by one in",
+          "autoCreateHint": "LDAP accounts are created on the first sign-in of members of a linked group. Links are declared in",
           "saveFirst": "Save the configuration before enabling.",
           "configureFirst": "Fill in at least the server and the base DN before enabling."
         },

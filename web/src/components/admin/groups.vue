@@ -9,7 +9,11 @@ import { hueOf, initialsOf } from './ui/identity.js';
 const apiUrl = inject('apiUrl');
 
 const section = SECTIONS.groups;
-const GITLAB_COLOR = '245, 130, 32';
+// Fournisseurs externes capables d'alimenter un groupe local.
+const PROVIDERS = {
+    gitlab: { icon: 'bi bi-gitlab', color: '245, 130, 32' },
+    ldap: { icon: 'bi bi-diagram-3-fill', color: '139, 92, 246' },
+};
 
 const Groups = ref({})
 
@@ -25,16 +29,28 @@ const NewGroup = ref({
     description: null
 })
 
-// Liens vers les groupes GitLab. Ils n'ajoutent pas de groupe : ils disent
-// quel groupe local un groupe GitLab alimente, et servent de liste
+// Liens vers les groupes GitLab ou LDAP. Ils n'ajoutent pas de groupe : ils
+// disent quel groupe local un groupe externe alimente, et servent de liste
 // d'autorisation à la connexion.
 const Links = ref([])
 const LinkTarget = ref(null)
+const LinkProvider = ref('gitlab')
 const NewLink = ref({ external_id: '', external_path: '' })
 const linkError = ref('')
 const gitlabConfigured = ref(true)
 // Tant que la connexion GitLab est inactive, la page n'en montre rien.
 const gitlabEnabled = ref(false)
+const ldapEnabled = ref(false)
+
+const enabledProviders = computed(() => [
+    gitlabEnabled.value && 'gitlab',
+    ldapEnabled.value && 'ldap',
+].filter(Boolean));
+
+// Seuls les liens d'un fournisseur actif s'affichent.
+const visibleLinks = computed(() =>
+    Links.value.filter((link) => enabledProviders.value.includes(link.connector))
+);
 
 const groupsList = computed(() =>
     Object.values(Groups.value || {})
@@ -71,7 +87,7 @@ const filteredGroups = computed(() => {
 
 const linksByGroup = computed(() => {
     const grouped = {};
-    for (const link of Links.value) {
+    for (const link of visibleLinks.value) {
         (grouped[link.gid] = grouped[link.gid] || []).push(link);
     }
     return grouped;
@@ -80,12 +96,19 @@ const linksByGroup = computed(() => {
 // targetLinks suit la liste rechargée : le modal reste à jour après un ajout
 // ou une suppression sans être refermé.
 const targetLinks = computed(() =>
-    LinkTarget.value ? (linksByGroup.value[LinkTarget.value.id] || []) : []
+    LinkTarget.value
+        ? (linksByGroup.value[LinkTarget.value.id] || []).filter((link) => link.connector === LinkProvider.value)
+        : []
 );
 
 const canAddLink = computed(() =>
     Boolean(NewLink.value.external_id.trim() || NewLink.value.external_path.trim())
 );
+
+// Textes du modal : ceux de GitLab sont à la racine, ceux de LDAP sous `ldap`.
+function linkText(key) {
+    return LinkProvider.value === 'ldap' ? `admin.groups.links.ldap.${key}` : `admin.groups.links.${key}`;
+}
 
 function linkLabel(link) {
     return link.external_path || `#${link.external_id}`;
@@ -116,8 +139,10 @@ const fetchRoles = async () => {
 
 const fetchLinks = async () => {
     try {
-        const response = await axios.get(`${apiUrl}/group/links`);
-        Links.value = response.data || [];
+        const responses = await Promise.all(Object.keys(PROVIDERS).map((connector) =>
+            axios.get(`${apiUrl}/group/links`, { params: { connector } })
+        ));
+        Links.value = responses.flatMap((response) => response.data || []);
     } catch (error) {
         console.error('Failed to fetch group links', error);
     }
@@ -133,8 +158,18 @@ const fetchGitlabConnector = async () => {
     }
 };
 
-function openGroupLinks(group) {
+const fetchLdapConnector = async () => {
+    try {
+        const response = await axios.get(`${apiUrl}/parameters/admin`);
+        ldapEnabled.value = response.data?.ldap === true || response.data?.ldap === 'true';
+    } catch (error) {
+        console.error('Failed to read the ldap connector', error);
+    }
+};
+
+function openGroupLinks(group, provider) {
     LinkTarget.value = group;
+    LinkProvider.value = provider;
     NewLink.value = { external_id: '', external_path: '' };
     linkError.value = '';
 }
@@ -148,7 +183,7 @@ async function AddLink() {
         await axios.post(`${apiUrl}/group/${LinkTarget.value.id}/links`, {
             external_id: NewLink.value.external_id.trim(),
             external_path: NewLink.value.external_path.trim(),
-        });
+        }, { params: { connector: LinkProvider.value } });
         NewLink.value = { external_id: '', external_path: '' };
         await fetchLinks();
     } catch (error) {
@@ -159,7 +194,7 @@ async function AddLink() {
 async function RemoveLink(link) {
     linkError.value = '';
     try {
-        await axios.delete(`${apiUrl}/group/${link.gid}/links/${link.id}`);
+        await axios.delete(`${apiUrl}/group/${link.gid}/links/${link.id}`, { params: { connector: link.connector } });
         await fetchLinks();
     } catch (error) {
         linkError.value = error?.response?.data?.error || error?.message || '';
@@ -229,6 +264,7 @@ onMounted(() => {
     fetchRoles();
     fetchLinks();
     fetchGitlabConnector();
+    fetchLdapConnector();
 });
 </script>
 
@@ -240,8 +276,8 @@ onMounted(() => {
                 <span class="adm-stat-value">{{ groupsList.length }}</span>
                 <span class="adm-stat-label">{{ $t('admin.groups.total') }}</span>
             </div>
-            <div v-if="gitlabEnabled" class="adm-stat">
-                <span class="adm-stat-value">{{ Links.length }}</span>
+            <div v-if="enabledProviders.length" class="adm-stat">
+                <span class="adm-stat-value">{{ visibleLinks.length }}</span>
                 <span class="adm-stat-label">{{ $t('admin.groups.links.column') }}</span>
             </div>
             <button type="button" class="adm-btn is-primary" data-bs-toggle="modal" data-bs-target="#CreateGroup">
@@ -272,7 +308,7 @@ onMounted(() => {
                             <th scope="col">{{ $t('admin.groups.name') }}</th>
                             <th scope="col">{{ $t('admin.groups.description') }}</th>
                             <th scope="col">{{ $t('admin.groups.members') }}</th>
-                            <th v-if="gitlabEnabled" scope="col">{{ $t('admin.groups.links.column') }}</th>
+                            <th v-if="enabledProviders.length" scope="col">{{ $t('admin.groups.links.column') }}</th>
                             <th scope="col" class="is-end">{{ $t('admin.users.actions') }}</th>
                         </tr>
                     </thead>
@@ -297,22 +333,24 @@ onMounted(() => {
                                     <i class="bi bi-people-fill" aria-hidden="true"></i>{{ memberCount[group.id] || 0 }}
                                 </span>
                             </td>
-                            <td v-if="gitlabEnabled">
+                            <td v-if="enabledProviders.length">
                                 <div v-if="(linksByGroup[group.id] || []).length" class="adm-chips">
                                     <span v-for="link in linksByGroup[group.id]" :key="link.id" class="adm-pill"
-                                        :style="{ '--adm-c': GITLAB_COLOR }">
-                                        <i class="bi bi-gitlab" aria-hidden="true"></i>{{ linkLabel(link) }}
+                                        :style="{ '--adm-c': PROVIDERS[link.connector].color }">
+                                        <i :class="PROVIDERS[link.connector].icon" aria-hidden="true"></i>{{ linkLabel(link) }}
                                     </span>
                                 </div>
-                                <span v-else class="adm-none">{{ $t('admin.groups.links.none') }}</span>
+                                <span v-else class="adm-none">—</span>
                             </td>
                             <td class="is-end">
                                 <div class="adm-row-actions">
-                                    <button v-if="gitlabEnabled" type="button" class="adm-action"
-                                        :style="{ '--adm-c': GITLAB_COLOR }" :title="$t('admin.groups.links.manage')"
-                                        :aria-label="$t('admin.groups.links.manage')" @click="openGroupLinks(group)"
-                                        data-bs-toggle="modal" data-bs-target="#GroupLinks">
-                                        <i class="bi bi-gitlab"></i>
+                                    <button v-for="provider in enabledProviders" :key="provider" type="button"
+                                        class="adm-action" :style="{ '--adm-c': PROVIDERS[provider].color }"
+                                        :title="$t(provider === 'ldap' ? 'admin.groups.links.ldap.manage' : 'admin.groups.links.manage')"
+                                        :aria-label="$t(provider === 'ldap' ? 'admin.groups.links.ldap.manage' : 'admin.groups.links.manage')"
+                                        @click="openGroupLinks(group, provider)" data-bs-toggle="modal"
+                                        data-bs-target="#GroupLinks">
+                                        <i :class="PROVIDERS[provider].icon"></i>
                                     </button>
                                     <button v-if="group.id !== 1" type="button" class="adm-action"
                                         :title="$t('admin.groups.editgroup')"
@@ -443,24 +481,24 @@ onMounted(() => {
         </div>
     </div>
 
-    <!-- Liens GitLab -->
+    <!-- Liens GitLab ou LDAP -->
     <div class="modal fade adm-modal" id="GroupLinks" tabindex="-1" aria-labelledby="GroupLinksLabel"
-        aria-hidden="true" :style="{ '--adm-c': GITLAB_COLOR }">
+        aria-hidden="true" :style="{ '--adm-c': PROVIDERS[LinkProvider].color }">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <form v-if="LinkTarget" class="modal-content" @submit.prevent="AddLink()">
                 <div class="modal-header">
-                    <span class="adm-modal-icon"><i class="bi bi-gitlab" aria-hidden="true"></i></span>
+                    <span class="adm-modal-icon"><i :class="PROVIDERS[LinkProvider].icon" aria-hidden="true"></i></span>
                     <div class="flex-grow-1">
-                        <h2 class="modal-title" id="GroupLinksLabel">{{ $t('admin.groups.links.title') }}</h2>
+                        <h2 class="modal-title" id="GroupLinksLabel">{{ $t(linkText('title')) }}</h2>
                         <p class="adm-modal-sub">{{ LinkTarget.name }}</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"
                         :aria-label="$t('global.close')"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="adm-help">{{ $t('admin.groups.links.intro') }}</p>
+                    <p class="adm-help">{{ $t(linkText('intro')) }}</p>
 
-                    <p v-if="!gitlabConfigured" class="adm-note" style="--adm-c: 245, 158, 11">
+                    <p v-if="LinkProvider === 'gitlab' && !gitlabConfigured" class="adm-note" style="--adm-c: 245, 158, 11">
                         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                         <span>{{ $t('admin.groups.links.notConfigured') }}</span>
                     </p>
@@ -468,7 +506,7 @@ onMounted(() => {
                     <ul v-if="targetLinks.length" class="adm-rows">
                         <li v-for="link in targetLinks" :key="link.id" class="adm-row">
                             <div class="adm-row-main">
-                                <i class="bi bi-gitlab me-2" aria-hidden="true"></i>
+                                <i :class="[PROVIDERS[LinkProvider].icon, 'me-2']" aria-hidden="true"></i>
                                 <span v-if="link.external_path" class="adm-mono">{{ link.external_path }}</span>
                                 <span v-if="link.external_id" class="adm-pill ms-2">
                                     {{ $t('admin.groups.links.id') }} {{ link.external_id }}
@@ -481,10 +519,16 @@ onMounted(() => {
                             </button>
                         </li>
                     </ul>
-                    <p v-else class="adm-none mb-0">{{ $t('admin.groups.links.none') }}</p>
+                    <p v-else class="adm-none mb-0">{{ $t(linkText('none')) }}</p>
 
-                    <p class="adm-subtitle">{{ $t('admin.groups.links.manage') }}</p>
-                    <div class="adm-form-row">
+                    <p class="adm-subtitle">{{ $t(linkText('manage')) }}</p>
+                    <div v-if="LinkProvider === 'ldap'" class="adm-field">
+                        <label class="adm-label" for="NewLinkDn">{{ $t('admin.groups.links.ldap.dn') }}</label>
+                        <input id="NewLinkDn" type="text" class="adm-input" v-model="NewLink.external_path"
+                            placeholder="cn=team,ou=groups,dc=example,dc=com">
+                        <p class="adm-help">{{ $t('admin.groups.links.ldap.dnHelp') }}</p>
+                    </div>
+                    <div v-else class="adm-form-row">
                         <div class="adm-field">
                             <label class="adm-label" for="NewLinkPath">{{ $t('admin.groups.links.path') }}</label>
                             <input id="NewLinkPath" type="text" class="adm-input" v-model="NewLink.external_path"

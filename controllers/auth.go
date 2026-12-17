@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-ldap/ldap/v3"
 	"github.com/spf13/viper"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -47,12 +45,17 @@ func LoginCheck(username string, password string) (string, error) {
 	var err error
 
 	User, err := database.UserGet(username)
+	known := err == nil
 
-	if err != nil {
-		return "", err
-	}
-
-	if User.Type == "local" {
+	if !known || User.Type == models.LdapUserType {
+		// Un inconnu peut être un utilisateur de l'annuaire à sa première
+		// connexion : ldapLogin décide s'il a droit à un compte.
+		User, err = ldapLogin(username, password, User, known)
+		if err != nil {
+			log.Println(err)
+			return "", err
+		}
+	} else if User.Type == "local" {
 		err = VerifyPassword(password, User.Password)
 
 		if err == bcrypt.ErrMismatchedHashAndPassword {
@@ -60,11 +63,6 @@ func LoginCheck(username string, password string) (string, error) {
 			return "", err
 		} else if err != nil {
 			// Autre erreur
-			return "", err
-		}
-	} else if User.Type == "ldap" {
-		access, err := ldapAuth(username, password)
-		if (!access) || (err != nil) {
 			return "", err
 		}
 	} else {
@@ -82,61 +80,6 @@ func LoginCheck(username string, password string) (string, error) {
 	return token, nil
 }
 
-func ldapAuth(username string, password string) (bool, error) {
-	parameters := database.ParametersGet()
-
-	enabledText, _ := parameters["ldap"].(string)
-	ldapEnable, _ := strconv.ParseBool(enabledText)
-	if !ldapEnable {
-		return false, fmt.Errorf("LDAP is not enabled")
-	}
-
-	cfg := ldapConfigFromParameters(parameters)
-
-	l, err := ldapDial(cfg)
-	if err != nil {
-		log.Println(err)
-		return false, err
-	}
-	defer l.Close()
-
-	if err = ldapBindService(l, cfg); err != nil {
-		log.Println("Failed to bind with service account")
-		return false, err
-	}
-
-	// Search for the given username
-	searchRequest := ldap.NewSearchRequest(
-		cfg.BaseDN,
-		ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-		fmt.Sprintf("(&(objectClass=organizationalPerson)(%s=%s))", cfg.Filter, ldap.EscapeFilter(username)),
-		[]string{"dn"},
-		nil,
-	)
-
-	sr, err := l.Search(searchRequest)
-	if err != nil {
-		log.Println(err)
-		return false, err
-	}
-
-	if len(sr.Entries) != 1 {
-		log.Println("User does not exist or too many entries returned")
-		return false, err
-	}
-
-	userdn := sr.Entries[0].DN
-
-	// Bind as the user to verify their password
-	err = l.Bind(userdn, password)
-	if err != nil {
-		log.Println(err)
-		return false, fmt.Errorf("failed to bind user %s", username)
-	}
-
-	return true, nil
-}
-
 func CurrentUser(c *gin.Context) {
 	user_id, err := token.ExtractTokenID(c)
 	if err != nil {
@@ -152,7 +95,21 @@ func CurrentUser(c *gin.Context) {
 
 	u.Password = ""
 
-	c.JSON(http.StatusOK, u)
+	// Le profil montre à chacun ses propres groupes : nom et description
+	// seulement, sans passer par les routes d'administration.
+	groups, err := database.GroupsByUser(u.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, currentUser{Users: u, Groups: groups})
+}
+
+// currentUser est le compte connecté tel que le rend GET /api/user.
+type currentUser struct {
+	models.Users
+	Groups []models.Groups `json:"groups"`
 }
 
 func AdminUser(c *gin.Context) bool {

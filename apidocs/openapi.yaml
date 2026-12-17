@@ -304,10 +304,23 @@ paths:
       x-access: user
       responses:
         "200":
-          description: Utilisateur (sans mot de passe)
+          description: Utilisateur (sans mot de passe), avec les groupes dont il est membre
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/User" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/User"
+                  - type: object
+                    properties:
+                      groups:
+                        type: array
+                        description: Groupes de l'utilisateur, triés par nom.
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            name: { type: string }
+                            description: { type: string }
     put:
       tags: [Mon compte]
       summary: Préférences de l'utilisateur courant
@@ -1068,8 +1081,12 @@ paths:
                 items: { $ref: "#/components/schemas/GroupLink" }
     post:
       tags: [Groupes]
-      summary: Lier un groupe externe (GitLab)
-      description: Par identifiant numérique ou par chemin complet du groupe GitLab.
+      summary: Lier un groupe externe (GitLab ou LDAP)
+      description: |
+        GitLab : par identifiant numérique ou par chemin complet du groupe. LDAP (`connector=ldap`) :
+        par le DN du groupe, dans `external_path` ; la comparaison ignore la casse et les espaces
+        autour des séparateurs. À chaque connexion, l'appartenance aux groupes liés est accordée ou
+        retirée selon ce que le fournisseur répond.
       operationId: addGroupLink
       x-access: admin
       requestBody:
@@ -1080,7 +1097,7 @@ paths:
               type: object
               properties:
                 external_id: { type: string }
-                external_path: { type: string, examples: [mon-org/equipe] }
+                external_path: { type: string, examples: [mon-org/equipe, "cn=equipe,ou=groups,dc=example,dc=com"] }
       responses:
         "200":
           description: Lien créé
@@ -1550,9 +1567,12 @@ paths:
       summary: Tester l'annuaire LDAP
       description: |
         Éprouve la configuration envoyée sans rien enregistrer : connexion, compte de recherche,
-        puis présence de la base DN. Un échec répond 200 avec `reachable: false` (annuaire
-        injoignable ou compte refusé) ou `base_dn_found: false`, et sa raison dans `error`.
-        La configuration elle-même s'enregistre par les paramètres `ldap_*` (`PUT /api/parameter/{id}`).
+        puis présence de la base DN. Un échec répond 200 avec
+        `reachable: false` (annuaire injoignable ou compte refusé) ou `base_dn_found: false`,
+        et sa raison dans `error`.
+        La configuration elle-même s'enregistre par les paramètres `ldap_*` (`PUT /api/parameter/{id}`),
+        dont `ldap_auto_create` (création du
+        compte à la première connexion d'un membre d'un groupe lié).
       operationId: testLdapConnector
       x-access: admin
       requestBody:
@@ -1625,7 +1645,7 @@ components:
       name: connector
       in: query
       required: false
-      schema: { type: string, default: gitlab, enum: [gitlab] }
+      schema: { type: string, default: gitlab, enum: [gitlab, ldap] }
     ConflictKind:
       name: kind
       in: path
@@ -1689,6 +1709,7 @@ components:
                   client_id: { type: string }
                   redirect_url: { type: string }
                   use_api: { type: boolean }
+                  auto_create: { type: boolean, description: "Crée le compte à la première connexion d'un membre d'un groupe lié. Absent d'une configuration antérieure : vrai." }
                   min_access_level: { type: integer, enum: [0, 5, 10, 15, 20, 25, 30, 40, 50] }
               credentials:
                 type: object

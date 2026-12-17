@@ -680,11 +680,12 @@ func GroupDelete(c *gin.Context) {
 // ---- Liens vers les groupes d'un fournisseur externe
 //
 // La déclaration des groupes locaux reste manuelle : ces endpoints ne font que
-// lier un groupe existant à un ou plusieurs groupes GitLab, par identifiant
-// numérique ou par chemin complet.
+// lier un groupe existant à un ou plusieurs groupes externes : un groupe
+// GitLab par identifiant numérique ou par chemin complet, un groupe LDAP par
+// son DN (dans external_path).
 
 // externalConnectors liste les connecteurs qui peuvent alimenter un groupe.
-var externalConnectors = map[string]bool{gitlabauth.Connector: true}
+var externalConnectors = map[string]bool{gitlabauth.Connector: true, models.LdapConnector: true}
 
 // groupLinkTarget lit le groupe visé et le connecteur demandé.
 func groupLinkTarget(c *gin.Context) (uint, string, bool) {

@@ -66,18 +66,21 @@ type viewAccessInput struct {
 }
 
 type groupLinksInput struct {
-	Group uint `json:"group,omitempty" jsonschema:"identifiant du groupe local ; absent pour tous les liens"`
+	Group     uint   `json:"group,omitempty" jsonschema:"identifiant du groupe local ; absent pour tous les liens"`
+	Connector string `json:"connector,omitempty" jsonschema:"connecteur des liens : gitlab (par défaut) ou ldap"`
 }
 
 type addGroupLinkInput struct {
 	Group        uint   `json:"group" jsonschema:"identifiant du groupe local"`
-	ExternalID   string `json:"external_id,omitempty" jsonschema:"identifiant numérique du groupe GitLab"`
-	ExternalPath string `json:"external_path,omitempty" jsonschema:"chemin complet du groupe GitLab ; l'un des deux suffit"`
+	ExternalID   string `json:"external_id,omitempty" jsonschema:"identifiant numérique du groupe GitLab ; inutilisé pour ldap"`
+	ExternalPath string `json:"external_path,omitempty" jsonschema:"chemin complet du groupe GitLab (l'un des deux suffit), ou DN du groupe LDAP"`
+	Connector    string `json:"connector,omitempty" jsonschema:"connecteur du lien : gitlab (par défaut) ou ldap"`
 }
 
 type deleteGroupLinkInput struct {
-	Group uint `json:"group" jsonschema:"identifiant du groupe local"`
-	Link  uint `json:"link" jsonschema:"identifiant du lien, donné par list_group_links"`
+	Group     uint   `json:"group" jsonschema:"identifiant du groupe local"`
+	Link      uint   `json:"link" jsonschema:"identifiant du lien, donné par list_group_links"`
+	Connector string `json:"connector,omitempty" jsonschema:"connecteur des liens : gitlab (par défaut) ou ldap"`
 }
 
 type saveSecretInput struct {
@@ -163,12 +166,13 @@ func registerAdminTools(server *mcp.Server, c *client) {
 			"(save_view avec protected: true) ; les administrateurs voient tout. Administrateurs, jeton en écriture."}, c.setViewAccess)
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_group_links", Annotations: readOnly,
-		Description: "Liens entre groupes locaux et groupes GitLab, pour un groupe ou pour tous. Administrateurs."}, c.listGroupLinks)
+		Description: "Liens entre groupes locaux et groupes externes (GitLab par défaut, ou LDAP avec connector: ldap), pour un groupe ou pour tous. Administrateurs."}, c.listGroupLinks)
 	mcp.AddTool(server, &mcp.Tool{Name: "add_group_link", Annotations: write,
-		Description: "Lie un groupe local à un groupe GitLab, par identifiant numérique ou chemin complet : ses membres rejoignent le groupe local à leur connexion. " +
+		Description: "Lie un groupe local à un groupe GitLab (identifiant numérique ou chemin complet) ou, avec connector: ldap, à un groupe LDAP (son DN dans external_path) : " +
+			"ses membres rejoignent le groupe local à leur connexion. " +
 			"Administrateurs, jeton en écriture."}, c.addGroupLink)
 	mcp.AddTool(server, &mcp.Tool{Name: "delete_group_link", Annotations: remove,
-		Description: "Retire un lien vers un groupe GitLab. Administrateurs, jeton en écriture."}, c.deleteGroupLink)
+		Description: "Retire un lien vers un groupe externe (connector: ldap pour un lien LDAP). Administrateurs, jeton en écriture."}, c.deleteGroupLink)
 
 	mcp.AddTool(server, &mcp.Tool{Name: "list_secrets", Annotations: readOnly,
 		Description: "Liste les secrets (id, nom), jamais leur valeur. Administrateurs."}, c.list("/api/secrets"))
@@ -416,15 +420,23 @@ func (c *client) listGroupLinks(ctx context.Context, req *mcp.CallToolRequest, i
 	if in.Group != 0 {
 		path = "/api/group/" + uintPath(in.Group) + "/links"
 	}
-	raw, err := c.do(ctx, req, http.MethodGet, path, nil, nil)
+	raw, err := c.do(ctx, req, http.MethodGet, path, connectorQuery(in.Connector), nil)
 	if err != nil {
 		return nil, nil, err
 	}
 	return okResult(raw), nil, nil
 }
 
+// connectorQuery désigne le connecteur des liens ; absent, l'API retient GitLab.
+func connectorQuery(connector string) url.Values {
+	if connector == "" {
+		return nil
+	}
+	return url.Values{"connector": {connector}}
+}
+
 func (c *client) addGroupLink(ctx context.Context, req *mcp.CallToolRequest, in addGroupLinkInput) (*mcp.CallToolResult, any, error) {
-	raw, err := c.do(ctx, req, http.MethodPost, "/api/group/"+uintPath(in.Group)+"/links", nil,
+	raw, err := c.do(ctx, req, http.MethodPost, "/api/group/"+uintPath(in.Group)+"/links", connectorQuery(in.Connector),
 		map[string]string{"external_id": in.ExternalID, "external_path": in.ExternalPath})
 	if err != nil {
 		return nil, nil, err
@@ -434,7 +446,7 @@ func (c *client) addGroupLink(ctx context.Context, req *mcp.CallToolRequest, in 
 
 func (c *client) deleteGroupLink(ctx context.Context, req *mcp.CallToolRequest, in deleteGroupLinkInput) (*mcp.CallToolResult, any, error) {
 	path := fmt.Sprintf("/api/group/%d/links/%d", in.Group, in.Link)
-	if _, err := c.do(ctx, req, http.MethodDelete, path, nil, nil); err != nil {
+	if _, err := c.do(ctx, req, http.MethodDelete, path, connectorQuery(in.Connector), nil); err != nil {
 		return nil, nil, err
 	}
 	result, err := jsonResult(map[string]any{"deleted": in.Link})

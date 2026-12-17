@@ -149,6 +149,15 @@ onBeforeUnmount(() => clearTimeout(toastTimer));
                         </div>
                     </AdminCard>
 
+                    <AdminCard v-if="user.groups?.length" :title="$t('profil.groups')">
+                        <div class="adm-chips">
+                            <span v-for="group in user.groups" :key="group.id" class="adm-pill"
+                                :title="group.description || null">
+                                <i class="bi bi-collection" aria-hidden="true"></i>{{ group.name }}
+                            </span>
+                        </div>
+                    </AdminCard>
+
                     <AdminCard :title="$t('profil.security')">
                         <div class="profile-security">
                             <span class="adm-tree-icon" :style="isLocalUser ? null : { '--adm-c': TONES.off }"

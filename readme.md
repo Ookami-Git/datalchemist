@@ -318,9 +318,18 @@ The **Settings › Connectors** tab also accepts a GitLab connector, which lets 
 - **Sign-in.** `GET /api/auth/gitlab` redirects to GitLab, `GET /api/auth/gitlab/callback` exchanges the code and opens the usual session. The `state` and the PKCE verifier travel in a short-lived, http-only cookie, so nothing is kept server-side.
 - **Group mapping.** Each local group can be linked to any number of GitLab groups, by full path (`group/subgroup`) or by numeric id, in **Settings › Groups**. A GitLab group may feed several local groups.
 - **Membership is recomputed on every sign-in.** Linked groups are granted or revoked according to what GitLab answers; memberships on groups that carry no link are left untouched, so hand-assigned roles survive.
-- **Provisioning.** An unknown user gets an account (type `gitlab`) on first sign-in, but only if at least one linked group matches — the mapping is the allow list. An account of type `gitlab` cannot sign in with a password, and a name already taken by a local or LDAP account is never taken over.
+- **Provisioning (optional).** With *Create accounts on first sign-in* enabled (the default), an unknown user gets an account (type `gitlab`) on first sign-in, but only if at least one linked group matches — the mapping is the allow list. Disabled, GitLab accounts are declared by hand in **Settings › Users**. An account of type `gitlab` cannot sign in with a password, and a name already taken by a local or LDAP account is never taken over.
 - **Groups source.** With the `read_api` scope, groups are read from `GET /api/v4/groups` (paginated), which gives their numeric id and honours the exact `min_access_level` filter. Without it, only the OpenID Connect claims are read: they carry paths only, and GitLab distinguishes just Developer, Maintainer and Owner. A refused API call is reported rather than silently degraded, since falling back would quietly drop the accesses granted by id.
 - **Requirements.** An OAuth application on GitLab (user, group or instance owned) with the redirect URI shown in the connector tab, the scopes `openid profile email` (plus `read_api` if enabled), and the instance secret key (`--secretkey`), which encrypts the application secret at rest.
+
+### LDAP groups
+
+The LDAP connector (**Settings › Connectors**) can also feed local groups, the same way the GitLab connector does.
+
+- **Group mapping.** In **Settings › Groups**, link a local group to any number of LDAP groups by their DN (`cn=team,ou=groups,dc=example,dc=com`). The comparison ignores case and spaces around separators.
+- **Groups read.** On sign-in the server reads the `memberOf` attribute of the user entry (Active Directory, OpenLDAP with the memberof overlay), then searches the groups naming the user in `member`, `uniqueMember` or `memberUid`. Nested groups are followed level by level. The search runs under the base DN. The Active Directory primary group (usually *Domain Users*) is not part of `memberOf` and is not read.
+- **Membership is recomputed on every sign-in**, with the same rule as GitLab: only linked groups are granted or revoked, hand-assigned roles on other groups survive. With no LDAP link declared, groups are not read at all. If the groups cannot be read, the sign-in is refused rather than revoking everything.
+- **Provisioning (optional).** With *Create accounts on first sign-in* enabled, an unknown user who authenticates against the directory and belongs to at least one linked group gets an account of type `ldap`, named after the login attribute as the directory spells it. A name already taken by an account of another type is never taken over. Disabled (the default), LDAP accounts are declared by hand.
 
 ## 🧭 YAML Navigation Menu
 
@@ -473,7 +482,7 @@ Available events: `vueflow:nodeClick`, `vueflow:nodeDoubleClick`,
 - [ ] View options: padding toggle, uniform object size, header color
 - [ ] Export/Import of sources/objects/views
 - [ ] Custom logo upload (Base64, DB-stored)
-- [ ] LDAP create user on first login (configurable)
+- [x] LDAP create user on first login (configurable)
 - [ ] Paginated table object
 
 ## 🧪 Development Notes

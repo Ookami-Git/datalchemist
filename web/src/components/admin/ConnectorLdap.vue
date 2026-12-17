@@ -23,8 +23,9 @@ const FIELDS = {
     filter: 'ldap_filter',
     user: 'ldap_user',
     password: 'ldap_password',
+    auto_create: 'ldap_auto_create',
 };
-const BOOLEANS = ['ssl', 'skip_verify'];
+const BOOLEANS = ['ssl', 'skip_verify', 'auto_create'];
 
 const form = ref(null);
 const original = ref(null);
@@ -220,6 +221,14 @@ onMounted(fetchAll);
                     </div>
                     <p class="adm-help">{{ $t('admin.connectors.ldap.form.bindHelp') }}</p>
 
+                    <p class="adm-subtitle">{{ $t('admin.connectors.ldap.form.groups.groups') }}</p>
+                    <label class="adm-switch">
+                        <input type="checkbox" role="switch" v-model="form.auto_create">
+                        <span class="adm-switch-track"></span>
+                        <span class="adm-switch-label">{{ $t('admin.connectors.ldap.form.autoCreate') }}</span>
+                    </label>
+                    <p class="adm-help">{{ $t('admin.connectors.ldap.form.autoCreateHelp') }}</p>
+
                     <p v-if="testResult" class="adm-note"
                         :style="{ '--adm-c': testResult.reachable ? (testResult.base_dn_found ? TONES.ok : TONES.warn) : TONES.danger }">
                         <template v-if="!testResult.reachable">
@@ -276,10 +285,18 @@ onMounted(fetchAll);
                     <p class="adm-note">
                         <i class="bi bi-people-fill" aria-hidden="true"></i>
                         <span>
-                            {{ $t('admin.connectors.ldap.status.usersHint') }}
-                            <RouterLink :to="{ name: 'admin', params: { page: 'users' } }" class="adm-link">
-                                {{ $t('admin.users.header') }}
-                            </RouterLink>
+                            <template v-if="original?.auto_create">
+                                {{ $t('admin.connectors.ldap.status.autoCreateHint') }}
+                                <RouterLink :to="{ name: 'admin', params: { page: 'groups' } }" class="adm-link">
+                                    {{ $t('admin.groups.header') }}
+                                </RouterLink>
+                            </template>
+                            <template v-else>
+                                {{ $t('admin.connectors.ldap.status.usersHint') }}
+                                <RouterLink :to="{ name: 'admin', params: { page: 'users' } }" class="adm-link">
+                                    {{ $t('admin.users.header') }}
+                                </RouterLink>
+                            </template>
                         </span>
                     </p>
 

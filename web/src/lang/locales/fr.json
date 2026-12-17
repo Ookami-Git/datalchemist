@@ -53,7 +53,8 @@
     "save": "Sauvegarder les modifications",
     "admin": "Administrateur",
     "saveerror": "Échec de l'enregistrement",
-    "defaultLanguage": "Par défaut"
+    "defaultLanguage": "Par défaut",
+    "groups": "Groupes"
   },
   "admin": {
     "header": "Paramètres",
@@ -166,6 +167,7 @@
       "empty": "Aucun utilisateur",
       "localHint": "Mot de passe géré dans Datalchemist",
       "ldapHint": "Authentifié par l'annuaire LDAP",
+      "gitlabHint": "Connexion avec un compte GitLab",
       "passwordKeep": "Laissez vide pour conserver le mot de passe actuel.",
       "groupsSelf": "Vous ne pouvez pas modifier vos propres groupes.",
       "deleteWarning": "Ses rôles et ses jetons API seront supprimés. Cette action est définitive."
@@ -182,7 +184,7 @@
       "nameexists": "Ce nom de groupe existe déjà",
       "askdelete": "Êtes-vous sûr de vouloir supprimer le groupe",
       "links": {
-        "column": "Groupes GitLab",
+        "column": "Groupes liés",
         "manage": "Lier des groupes GitLab",
         "title": "Groupes GitLab liés",
         "intro": "Un groupe GitLab lié donne accès à ce groupe local : à chaque connexion, l'appartenance est accordée ou retirée selon ce que GitLab répond. Les appartenances des groupes non liés, elles, restent gérées à la main. Aucun groupe n'est créé automatiquement.",
@@ -195,7 +197,15 @@
         "pathHelp": "Chemin complet, tel qu'il apparaît dans l'URL du groupe. Il change si le groupe est renommé ou déplacé.",
         "gitlabId": "Identifiant",
         "gitlabIdPlaceholder": "45",
-        "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API."
+        "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API.",
+        "ldap": {
+          "manage": "Lier des groupes LDAP",
+          "title": "Groupes LDAP liés",
+          "intro": "Un groupe LDAP lié donne accès à ce groupe local : à chaque connexion, l'appartenance est accordée ou retirée selon ce que l'annuaire répond, groupes imbriqués compris. Les appartenances des groupes non liés, elles, restent gérées à la main. Aucun groupe n'est créé automatiquement.",
+          "none": "Aucun groupe LDAP lié.",
+          "dn": "DN du groupe LDAP",
+          "dnHelp": "Nom distinctif complet du groupe. La casse et les espaces autour des virgules sont ignorés."
+        }
       },
       "new": "Nouveau groupe",
       "search": "Rechercher un groupe",
@@ -338,7 +348,7 @@
         "cardTitle": "Authentification GitLab",
         "cardDescription": "Connexion des utilisateurs par leur compte GitLab, avec appartenance aux groupes locaux déduite de leurs groupes GitLab liés.",
         "title": "Connecteur GitLab (OAuth2 / OpenID Connect)",
-        "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Un compte est créé à la première connexion, à condition qu'au moins un groupe lié corresponde ; aucun groupe local n'est jamais créé.",
+        "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Aucun groupe local n'est jamais créé.",
         "saved": "Configuration enregistrée",
         "state": {
           "disabled": "Inactif",
@@ -358,6 +368,8 @@
           "redirectUrlHelp": "À renseigner seulement si un proxy réécrit l'hôte ou le protocole vus par le serveur.",
           "useApi": "Lire les groupes par l'API (scope read_api)",
           "useApiHelp": "Sans cette option, seules les claims OpenID Connect sont lues : elles ne portent que des chemins de groupes, pas leur identifiant, et le filtre par niveau d'accès y est plus grossier.",
+          "autoCreate": "Créer les comptes à la première connexion",
+          "autoCreateHelp": "Un utilisateur GitLab sans compte en reçoit un à sa première connexion, à condition d'appartenir à au moins un groupe GitLab lié. Désactivé, les comptes se déclarent à la main.",
           "minAccessLevel": "Niveau d'accès minimal dans le groupe",
           "minAccessLevelClaims": "Sans lecture par l'API, GitLab ne distingue que Developer, Maintainer et Owner : un seuil plus bas accepte toute appartenance.",
           "scopes": "Scopes à accorder à l'application GitLab : {scopes}",
@@ -418,10 +430,13 @@
           "login": "Champ de l'identifiant",
           "user": "Utilisateur",
           "password": "Mot de passe",
-          "bindHelp": "Compte utilisé pour rechercher les utilisateurs dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme.",
+          "bindHelp": "Compte utilisé pour rechercher les utilisateurs et leurs groupes dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme.",
+          "autoCreate": "Créer les comptes à la première connexion",
+          "autoCreateHelp": "Un utilisateur de l'annuaire sans compte en reçoit un à sa première connexion, à condition d'appartenir à au moins un groupe LDAP lié.",
           "groups": {
             "server": "Serveur",
-            "search": "Recherche des comptes"
+            "search": "Recherche des comptes",
+            "groups": "Groupes et comptes"
           }
         },
         "actions": {
@@ -436,6 +451,7 @@
           "bind": "Compte de recherche",
           "anonymous": "Anonyme",
           "usersHint": "Les comptes LDAP ne sont pas créés automatiquement : ils se déclarent un par un dans",
+          "autoCreateHint": "Les comptes LDAP sont créés à la première connexion des membres d'un groupe lié. Les liens se déclarent dans",
           "saveFirst": "Enregistrez la configuration avant d'activer.",
           "configureFirst": "Renseignez au moins le serveur et la base DN avant d'activer."
         },
