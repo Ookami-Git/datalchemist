@@ -8,6 +8,7 @@ import he from 'he';
 import { setDataTablesLanguage } from '@/utils/dataTables.js';
 import { useActiveTheme } from '@/utils/useActiveTheme.js';
 import { mountVueFlowIslands, unmountVueFlowIslands } from '@/utils/vueFlowIslands.js';
+import { mountEchartsIslands, unmountEchartsIslands } from '@/utils/echartsIslands.js';
 // --- DataTables & Dépendances ---
 import jQuery from "jquery";
 import jszip from 'jszip';
@@ -44,6 +45,7 @@ const fetchError = ref(null);
 const itemRoot = ref(null);
 let renderCycle = 0;
 let vueFlowApps = [];
+let echartsIslands = [];
 
 const resolvedItemDescribe = computed(() => resolveItemRenderDefinition(props.itemDescribe));
 
@@ -177,10 +179,12 @@ watch(
       canceled = true;
       cleanupDataTables();
       unmountVueFlowIslands(vueFlowApps);
+      unmountEchartsIslands(echartsIslands);
     });
 
     cleanupDataTables();
     unmountVueFlowIslands(vueFlowApps);
+    unmountEchartsIslands(echartsIslands);
     hasLoadError.value = false;
     fetchError.value = null;
     renderedItem.value = null;
@@ -227,6 +231,17 @@ watch(
       }
       vueFlowApps = mountedFlows;
 
+      // --- ECharts : même principe, chunk chargé au premier îlot rencontré ---
+      const mountedCharts = await mountEchartsIslands(itemRoot.value, {
+        theme: getActiveTheme(),
+        resizeWidget,
+      });
+      if (canceled || currentCycle !== renderCycle) {
+        unmountEchartsIslands(mountedCharts);
+        return;
+      }
+      echartsIslands = mountedCharts;
+
       await nextTick();
       if (canceled || currentCycle !== renderCycle) return;
 
@@ -244,6 +259,7 @@ watch(
 onBeforeUnmount(() => {
   cleanupDataTables();
   unmountVueFlowIslands(vueFlowApps);
+  unmountEchartsIslands(echartsIslands);
   if (globalSearch) globalSearch.value = false;
 });
 </script>

@@ -15,7 +15,7 @@ function selectTemplate(template) {
 </script>
 
 <template>
-  <div v-if="open" class="modal fade show" tabindex="-1" role="dialog" aria-modal="true"
+  <div v-if="open" class="modal fade show adm-modal adm-scope" tabindex="-1" role="dialog" aria-modal="true"
     :aria-label="$t('edititem.templates.title')" style="display: block" @click.self="emit('close')">
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
       <div class="modal-content">
@@ -42,7 +42,8 @@ function selectTemplate(template) {
                     </p>
                   </div>
                   <div v-if="template.preview" v-html="template.preview"></div>
-                  <button type="button" class="btn btn-outline-primary mt-auto" @click="selectTemplate(template)">
+                  <button type="button" class="btn btn-outline-primary mt-auto" :disabled="selectedKey === template.key"
+                    @click="selectTemplate(template)">
                     {{ selectedKey === template.key ? $t('edititem.templates.selected') : $t('edititem.templates.use') }}
                   </button>
                 </div>

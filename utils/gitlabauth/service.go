@@ -48,6 +48,10 @@ type Config struct {
 	// que l'appartenance compte (10 Guest, 20 Reporter, 30 Developer,
 	// 40 Maintainer, 50 Owner). Zéro accepte toute appartenance.
 	MinAccessLevel int `json:"min_access_level"`
+	// AutoCreate crée le compte à la première connexion d'un utilisateur
+	// inconnu, s'il appartient à au moins un groupe lié. Désactivé, les comptes
+	// GitLab se déclarent à la main.
+	AutoCreate bool `json:"auto_create"`
 }
 
 // Niveaux d'accès GitLab acceptés par MinAccessLevel.
@@ -132,6 +136,7 @@ var (
 	ErrNoClientSecret = errors.New("le secret d'application GitLab n'est pas enregistré")
 	ErrNoIdentity     = errors.New("GitLab n'a pas renvoyé de nom d'utilisateur")
 	ErrNoGroup        = errors.New("aucun groupe GitLab de ce compte n'est lié à un groupe local")
+	ErrNoAccount      = errors.New("aucun compte ne porte ce nom et la création automatique est désactivée")
 	ErrNameTaken      = errors.New("un compte d'un autre type porte déjà ce nom")
 )
 
@@ -168,7 +173,9 @@ func (s *Service) Load() error {
 	if err != nil {
 		return err
 	}
-	cfg := Config{}
+	// Une configuration enregistrée avant l'option créait toujours les comptes :
+	// absente, elle vaut donc vrai.
+	cfg := Config{AutoCreate: true}
 	if row.Config != "" {
 		if err := json.Unmarshal([]byte(row.Config), &cfg); err != nil {
 			return fmt.Errorf("configuration du connecteur GitLab illisible : %w", err)

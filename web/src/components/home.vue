@@ -1,13 +1,18 @@
 <script setup>
-import { inject } from 'vue';
+import { inject, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 const parameter = inject('parameters');
 const router = useRouter();
 
-if (parameter.value.defaultview && parameter.value.defaultview != "") {
-    router.push(`/view/${parameter.value.defaultview}`);
-}
+// Les paramètres peuvent arriver après l'affichage (premier chargement) : on
+// redirige dès que la vue par défaut est connue. replace, pour que « Précédent »
+// ne ramène pas sur cette page qui redirigerait aussitôt.
+watch(() => parameter.value.defaultview, (defaultview) => {
+    if (defaultview) {
+        router.replace(`/view/${defaultview}`);
+    }
+}, { immediate: true });
 </script>
 
 <template>

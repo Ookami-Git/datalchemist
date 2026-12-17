@@ -8,6 +8,7 @@ import groups from './groups.vue'
 import navbar from './navbar.vue'
 import connectors from './connectors.vue'
 import apitokens from './apitokens.vue'
+import { SECTIONS, SECTION_GROUPS } from './ui/sections.js'
 
 const parameters = inject('parameters');
 const save = inject('save');
@@ -30,16 +31,6 @@ const tabs = {
     connectors,
     apitokens
 }
-
-const navigationItems = [
-    { page: 'global', icon: 'bi bi-card-checklist', labelKey: 'admin.global.header' },
-    { page: 'navbar', icon: 'bi bi-window', labelKey: 'admin.navbar.header' },
-    { page: 'users', icon: 'bi bi-people-fill', labelKey: 'admin.users.header' },
-    { page: 'groups', icon: 'bi bi-collection-fill', labelKey: 'admin.groups.header' },
-    { page: 'acl', icon: 'bi bi-shield-lock-fill', labelKey: 'admin.acl.header' },
-    { page: 'connectors', icon: 'bi bi-plug-fill', labelKey: 'admin.connectors.header' },
-    { page: 'apitokens', icon: 'bi bi-key-fill', labelKey: 'apitokens.header' },
-];
 
 const activeTab = computed(() => tabs[route.params.page] || global);
 
@@ -100,61 +91,51 @@ async function handleAdminTabClick(event, page, navigate) {
 </script>
 
 <template>
-    <section class="admin-shell container-fluid py-1 py-lg-2">
-        <div class="card admin-frame shadow-sm">
-            <h5 class="card-header text-center admin-frame-header">{{ $t('admin.header') }}</h5>
-
-            <div class="card-body admin-frame-body">
-                <div class="admin-layout">
-                    <aside class="admin-sidebar">
-                        <div class="card admin-nav-card shadow-sm">
-                            <div class="card-body p-3">
-                                <nav aria-label="Admin navigation">
-                                    <ul class="nav flex-column gap-1">
-                                        <li v-for="item in navigationItems" :key="item.page" class="nav-item">
-                                            <RouterLink :to="{ name: 'admin', params: { page: item.page } }" custom
-                                                v-slot="{ href, navigate, isActive }">
-                                                <a :href="href" class="admin-nav-link" :class="{ active: isActive }"
-                                                    @click="handleAdminTabClick($event, item.page, navigate)">
-                                                    <i :class="item.icon"></i>
-                                                    <span>{{ $t(item.labelKey) }}</span>
-                                                </a>
-                                            </RouterLink>
-                                        </li>
-                                    </ul>
-                                </nav>
-                            </div>
-                        </div>
-
-                        <div class="card text-center admin-release-card shadow-sm mt-3">
-                            <div class="card-body d-flex justify-content-center">
-                                <div class="col">
-                                    <img src="/logo.png" alt="logo" height="70" class="mb-2"><br>
-                                    <small
-                                        class="d-inline-flex mb-1 px-2 py-1 fw-semibold text-info-emphasis bg-info-subtle border border-info-subtle rounded-2">
-                                        {{ releaseVersion }} ({{ releaseDate }})
-                                    </small>
-                                    <div class="mb-1 px-2 py-1"></div>
-                                    <div class="btn-group mb-1 px-2 py-1">
-                                        <a href="https://github.com/Ookami-Git/datalchemist/"
-                                            class="btn btn-sm btn-dark border-light-subtle" target="_blank"><i
-                                                class="bi bi-github"></i></a>
-                                        <a :href="'https://github.com/Ookami-Git/datalchemist/releases/tag/' + releaseVersion"
-                                            class="btn btn-sm btn-light border-dark-subtle"
-                                            target="_blank">Changelog</a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </aside>
-
-                    <main class="admin-content">
-                        <form class="admin-content-form">
-                            <component :is="activeTab" />
-                        </form>
-                    </main>
+    <section class="adm">
+        <aside class="adm-nav">
+            <div class="adm-nav-head">
+                <span class="adm-nav-head-icon"><i class="bi bi-gear-fill" aria-hidden="true"></i></span>
+                <div class="min-w-0">
+                    <span class="adm-nav-title">{{ $t('admin.header') }}</span>
+                    <span class="adm-nav-sub">{{ parameters?.name }}</span>
                 </div>
             </div>
-        </div>
+
+            <nav class="adm-nav-scroll" :aria-label="$t('admin.header')">
+                <div v-for="group in SECTION_GROUPS" :key="group.labelKey" class="adm-nav-group">
+                    <p class="adm-nav-label">{{ $t(group.labelKey) }}</p>
+                    <RouterLink v-for="page in group.pages" :key="page" :to="{ name: 'admin', params: { page } }"
+                        custom v-slot="{ href, navigate, isActive }">
+                        <a :href="href" class="adm-nav-link" :class="{ 'is-active': isActive }"
+                            :style="{ '--adm-c': SECTIONS[page].color }"
+                            :aria-current="isActive ? 'page' : undefined"
+                            @click="handleAdminTabClick($event, page, navigate)">
+                            <span class="adm-nav-icon"><i :class="SECTIONS[page].icon" aria-hidden="true"></i></span>
+                            <span>{{ $t(SECTIONS[page].labelKey) }}</span>
+                        </a>
+                    </RouterLink>
+                </div>
+            </nav>
+
+            <div class="adm-nav-foot">
+                <img src="/logo.png" alt="">
+                <div class="adm-nav-product">
+                    <strong>Datalchemist</strong>
+                    <span>{{ releaseVersion }} · {{ releaseDate }}</span>
+                </div>
+                <a :href="'https://github.com/Ookami-Git/datalchemist/releases/tag/' + releaseVersion"
+                    class="adm-nav-ext" target="_blank" rel="noopener" title="Changelog" aria-label="Changelog">
+                    <i class="bi bi-journal-text"></i>
+                </a>
+                <a href="https://github.com/Ookami-Git/datalchemist/" class="adm-nav-ext" target="_blank"
+                    rel="noopener" title="GitHub" aria-label="GitHub">
+                    <i class="bi bi-github"></i>
+                </a>
+            </div>
+        </aside>
+
+        <main class="adm-content">
+            <component :is="activeTab" />
+        </main>
     </section>
 </template>

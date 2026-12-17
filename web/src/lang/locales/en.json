@@ -7,7 +7,6 @@
     "password": "Password",
     "yes": "Yes",
     "no": "No",
-    "groups": "Groups",
     "add": "Add",
     "remove": "Remove",
     "copy": "Copy",
@@ -15,18 +14,10 @@
     "duplicate": "Duplicate",
     "edit": "Edit",
     "preview": "Preview",
-    "preview_saved_hint": "Preview of the saved version",
     "no_headers_hint": "No headers configured",
-    "error": {
-      "unknown": "Unknown error",
-      "fetch_sources": "Error while fetching sources",
-      "fetch_items": "Error while fetching items",
-      "fetch_views": "Error while fetching views",
-      "fetch_secrets": "Error while fetching secrets"
-    }
+    "save_and_preview": "Save and preview"
   },
   "auth": {
-    "message": "Please enter your username and password",
     "button": "Login",
     "or": "or",
     "gitlab": "Sign in with GitLab"
@@ -56,15 +47,14 @@
     "parameters": "Settings",
     "security": "Security",
     "language": "Language",
-    "languageEnglish": "English",
-    "languageFrench": "French",
     "theme": "Theme",
     "defaultPreview": "System theme",
     "savesuccess": "Profile saved successfully",
     "save": "Save changes",
     "admin": "Administrator",
     "saveerror": "Saving failed",
-    "defaultLanguage": "Default"
+    "defaultLanguage": "Default",
+    "groups": "Groups"
   },
   "admin": {
     "header": "Settings",
@@ -73,35 +63,36 @@
       "pending": "Pending changes",
       "synced": "Everything is saved",
       "name": "Name",
-      "theme": "Theme",
       "lang": "Language",
       "bg": "Background",
       "dark": "Dark",
       "light": "Light",
-      "defaultview": "Home"
+      "defaultview": "Home",
+      "colorStart": "Start",
+      "colorEnd": "End",
+      "subtitle": "Name, home page, language and background of the instance",
+      "identity": "Instance",
+      "identityHint": "Name, home page and default language",
+      "nameHelp": "Shown in the sidebar.",
+      "defaultviewHelp": "View opened when landing on the application.",
+      "langHelp": "Default interface language.",
+      "bgHelp": "Gradient shown behind the application, for each theme"
     },
     "navbar": {
       "header": "Navbar",
       "subtitle": "Configure menu structure and links",
       "status": {
         "valid": "Menu is ready to save",
-        "invalid": "Menu has errors"
+        "saved": "Menu saved",
+        "incomplete": "{count} incomplete entry(ies)",
+        "incompleteEntry": "Missing label or destination",
+        "entries": "Entries"
       },
       "editor": {
-        "title": "Navigation editor",
-        "help": "Add, order, and configure menu items, then save your changes."
-      },
-      "guide": {
-        "title": "Quick reference",
-        "resources": "Useful links",
-        "example": "Example",
-        "visualHelp": "Changes are saved in the format compatible with your existing menu. Add a submenu to group links one level deep."
+        "title": "Navigation editor"
       },
       "empty": "Your navigation bar does not contain any items yet.",
       "untitled": "Untitled item",
-      "item": {
-        "divider": "Divider"
-      },
       "types": {
         "link": "Link",
         "submenu": "Submenu",
@@ -113,10 +104,6 @@
         "chooseView": "Choose a view…",
         "custom": "Other internal path"
       },
-      "preview": {
-        "title": "Live preview",
-        "help": "Immediately reflects unsaved changes."
-      },
       "fields": {
         "name": "Label",
         "namePlaceholder": "For example, Dashboard",
@@ -127,52 +114,36 @@
         "view": "Internal view",
         "externalUrl": "External address",
         "icon": "Icon",
-        "divider": "Divider",
         "external": "External link",
-        "newtab": "Open in a new tab"
-      },
-      "submenu": {
-        "title": "Submenu"
+        "newtab": "Open in a new tab",
+        "iconHelp": "Click an icon to pick it. A CSS class can also be typed directly. Online catalogues:"
       },
       "actions": {
         "add": "Add item",
         "addFirst": "Add first item",
         "dropAtEnd": "Drop here to add to the end",
-        "addSubmenu": "Add submenu",
-        "removeSubmenu": "Remove submenu",
         "addSubitem": "Add link",
-        "makeLink": "Convert to link",
         "order": "Reorder item"
       },
       "resources": {
         "bootstrapIcons": "Bootstrap Icons",
         "fontAwesome": "Font Awesome"
       },
-      "rules": {
-        "name": "Label displayed in navigation",
-        "link": "Internal destination (/view/...) or external URL",
-        "icon": "Icon CSS class (example: bi bi-grid)",
-        "subitems": "Child entries list (single nesting level)",
-        "external": "Marks a link as external to the app",
-        "divider": "Adds a visual separator",
-        "newtab": "Opens the link in a new tab"
-      },
       "error": {
-        "load": "The current menu configuration could not be read. You can create a new list.",
-        "yaml": "The YAML code contains syntax errors",
-        "req-name": "The \"name\" key is required",
-        "req-boolean": "The value must be a boolean (true/false)",
-        "req-array": "The value must be a YAML array",
-        "req-string": "The value must be a text",
-        "subitems": "The imbrication of \"subitems\" is not supported",
-        "unknown-key": "The following key is not supported"
+        "load": "The current menu configuration could not be read. You can create a new list."
+      },
+      "config": {
+        "title": "Selected entry",
+        "help": "Type, label, icon and destination",
+        "noSelection": "Select an entry in the tree to configure it.",
+        "dividerHelp": "A divider draws a line between two sections of the menu.",
+        "submenuHelp": "A submenu groups links: add them with the \"+\" button on its row, or drag existing links into it."
       }
     },
     "users": {
       "header": "Users",
       "subtitle": "Manage accounts, authentication type, and group membership",
       "total": "Users",
-      "tablehint": "Edit profiles, assign groups, and remove unused accounts",
       "user": "User",
       "type": "Connection type",
       "groups": "Groups",
@@ -183,19 +154,28 @@
       "local": "Local",
       "ldap": "LDAP",
       "edituser": "Edit user",
-      "changegroups": "Change user groups",
       "deleteuser": "Delete user",
-      "preview": "Preview user",
       "password": "Password",
       "askdelete": "Are you sure you want to delete the user",
       "gitlab": "GitLab",
-      "externalhint": "This account is served by the GitLab connector: its type and its linked groups are managed by the connector."
+      "externalhint": "This account is served by the GitLab connector: its type and its linked groups are managed by the connector.",
+      "new": "New user",
+      "search": "Search for a user or a group",
+      "noresult": "No user matches the search.",
+      "you": "You",
+      "all": "All",
+      "empty": "No user",
+      "localHint": "Password managed in Datalchemist",
+      "ldapHint": "Authenticated by the LDAP directory",
+      "gitlabHint": "Signs in with a GitLab account",
+      "passwordKeep": "Leave empty to keep the current password.",
+      "groupsSelf": "You cannot change your own groups.",
+      "deleteWarning": "Their roles and API tokens will be deleted. This cannot be undone."
     },
     "groups": {
       "header": "Groups",
       "subtitle": "Manage groups and their descriptions",
       "total": "Groups",
-      "tablehint": "Create, edit, and remove available groups",
       "name": "Group name",
       "description": "Description",
       "addgroup": "Add group",
@@ -204,7 +184,7 @@
       "nameexists": "This group name already exists",
       "askdelete": "Are you sure you want to delete the group",
       "links": {
-        "column": "GitLab groups",
+        "column": "Linked groups",
         "manage": "Link GitLab groups",
         "title": "Linked GitLab groups",
         "intro": "A linked GitLab group grants access to this local group: on every sign-in, membership is granted or revoked according to what GitLab answers. Memberships of unlinked groups stay managed by hand. No group is ever created automatically.",
@@ -217,15 +197,27 @@
         "pathHelp": "Full path, as it appears in the group URL. It changes if the group is renamed or moved.",
         "gitlabId": "Identifier",
         "gitlabIdPlaceholder": "45",
-        "gitlabIdHelp": "The numeric group id, stable across renames. It is only compared when groups are read through the API."
-      }
+        "gitlabIdHelp": "The numeric group id, stable across renames. It is only compared when groups are read through the API.",
+        "ldap": {
+          "manage": "Link LDAP groups",
+          "title": "Linked LDAP groups",
+          "intro": "A linked LDAP group grants access to this local group: on every sign-in, membership is granted or revoked according to what the directory answers, nested groups included. Memberships of unlinked groups stay managed by hand. No group is ever created automatically.",
+          "none": "No linked LDAP group.",
+          "dn": "LDAP group DN",
+          "dnHelp": "Full distinguished name of the group. Case and spaces around commas are ignored."
+        }
+      },
+      "new": "New group",
+      "search": "Search for a group",
+      "noresult": "No group matches the search.",
+      "members": "Members",
+      "empty": "No group"
     },
     "acl": {
       "header": "Access control",
       "subtitle": "Define which views are public or restricted to groups",
       "total": "Views",
       "protectedcount": "Protected",
-      "tablehint": "Enable protection on a view, then select allowed groups",
       "view": "View",
       "status": "Status",
       "groupsallow": "Allowed groups",
@@ -233,7 +225,13 @@
       "protected": "Protected",
       "public": "Public",
       "toggleprotection": "Toggle protection",
-      "allowgroups": "Allow groups"
+      "search": "Search for a view",
+      "all": "All",
+      "publiccount": "Public",
+      "empty": "No view",
+      "nogroup": "No allowed group",
+      "groups": "Groups",
+      "publicNote": "This view is public: the chosen groups will only apply once protection is turned on."
     },
     "connectors": {
       "header": "Connectors",
@@ -243,7 +241,6 @@
         "title": "Git connector (GitLab / GitHub)",
         "description": "The repository mirrors the server content: sources, items, views and secrets, identifiers preserved. Every local change is pushed automatically, every repository change is pulled. Anything changed on both sides becomes a conflict to settle here.",
         "saved": "Configuration saved",
-        "copied": "Address copied",
         "state": {
           "disabled": "Inactive",
           "enabled": "Synchronization active",
@@ -272,7 +269,13 @@
           "unchanged": "Unchanged (leave empty to keep)",
           "clear": "Clear",
           "notSet": "Not set",
-          "set": "Set"
+          "set": "Set",
+          "groups": {
+            "repo": "Repository",
+            "auth": "Authentication",
+            "sync": "Synchronisation",
+            "secrets": "Secrets encryption"
+          }
         },
         "actions": {
           "test": "Test connection",
@@ -338,15 +341,15 @@
       },
       "list": {
         "open": "Open",
-        "notConfigured": "Not configured"
+        "notConfigured": "Not configured",
+        "active": "Active"
       },
       "gitlab": {
         "cardTitle": "GitLab Authentication",
         "cardDescription": "Users sign in with their GitLab account, and local group membership follows the GitLab groups linked to each group.",
         "title": "GitLab connector (OAuth2 / OpenID Connect)",
-        "description": "Users sign in with their GitLab account. On every sign-in, their GitLab groups are compared with the links declared on local groups: matching memberships are granted, the ones that no longer match are revoked. An account is created on first sign-in, provided at least one linked group matches; no local group is ever created.",
+        "description": "Users sign in with their GitLab account. On every sign-in, their GitLab groups are compared with the links declared on local groups: matching memberships are granted, the ones that no longer match are revoked. No local group is ever created.",
         "saved": "Configuration saved",
-        "copied": "Address copied",
         "state": {
           "disabled": "Inactive",
           "enabled": "Authentication active",
@@ -365,13 +368,16 @@
           "redirectUrlHelp": "Only needed when a proxy rewrites the host or the scheme the server sees.",
           "useApi": "Read groups through the API (read_api scope)",
           "useApiHelp": "Without this option only the OpenID Connect claims are read: they carry group paths but no identifier, and the access level filter is coarser.",
+          "autoCreate": "Create accounts on first sign-in",
+          "autoCreateHelp": "A GitLab user with no account gets one on first sign-in, provided they belong to at least one linked GitLab group. Disabled, accounts are declared by hand.",
           "minAccessLevel": "Minimum access level in the group",
           "minAccessLevelClaims": "Without API reads, GitLab only distinguishes Developer, Maintainer and Owner: a lower threshold accepts any membership.",
           "scopes": "Scopes to grant the GitLab application: {scopes}",
-          "unchanged": "Unchanged (leave empty to keep)",
-          "clear": "Clear",
-          "notSet": "Not set",
-          "set": "Set"
+          "groups": {
+            "application": "GitLab application",
+            "callback": "Callback address",
+            "groups": "Groups"
+          }
         },
         "levels": {
           "0": "Any membership",
@@ -424,7 +430,14 @@
           "login": "Login field",
           "user": "User",
           "password": "Password",
-          "bindHelp": "Account used to look users up in the directory. Leave both fields empty for an anonymous search."
+          "bindHelp": "Account used to look users and their groups up in the directory. Leave both fields empty for an anonymous search.",
+          "autoCreate": "Create accounts on first sign-in",
+          "autoCreateHelp": "A directory user with no account gets one on first sign-in, provided they belong to at least one linked LDAP group.",
+          "groups": {
+            "server": "Server",
+            "search": "Account lookup",
+            "groups": "Groups and accounts"
+          }
         },
         "actions": {
           "test": "Test the connection",
@@ -438,6 +451,7 @@
           "bind": "Search account",
           "anonymous": "Anonymous",
           "usersHint": "LDAP accounts are not created automatically: they are declared one by one in",
+          "autoCreateHint": "LDAP accounts are created on the first sign-in of members of a linked group. Links are declared in",
           "saveFirst": "Save the configuration before enabling.",
           "configureFirst": "Fill in at least the server and the base DN before enabling."
         },
@@ -448,6 +462,23 @@
           "reachable": "Directory reachable"
         }
       }
+    },
+    "nav": {
+      "instance": "Instance",
+      "access": "Access",
+      "integrations": "Integrations"
+    },
+    "icons": {
+      "browse": "Browse",
+      "search": "Search an icon (home, chart, user…)",
+      "all": "All",
+      "bootstrap": "Bootstrap",
+      "fontAwesome": "Font Awesome",
+      "loading": "Loading icons…",
+      "error": "The icon catalogue could not be loaded.",
+      "none": "No icon for \"{query}\".",
+      "count": "{shown} of {total} icons",
+      "more": "Show more"
     }
   },
   "edit": {
@@ -457,7 +488,6 @@
     "name": "Name",
     "actions": "Actions",
     "subtitle": "Manage sources, items, views, and secrets",
-    "total": "Entries",
     "add": "Add",
     "secrets": "Secrets",
     "source_hint": "Define data connectors (API, files, databases)",
@@ -472,26 +502,17 @@
     },
     "view_hint": "Assemble objects for final rendering",
     "secrets_sources_hint": "Used in source templates (backend)",
-    "modal_add_secret_title": "Add secret",
     "modal_add_secret_note": "The secret is encrypted on the backend and can be used in source templates.",
     "modal_add_secret_name_help": "Reference name used in your source templates",
-    "modal_add_secret_value_help": "Sensitive value encrypted in database",
-    "modal_add_generic_note": "This element will be available immediately after saving.",
     "modal_add_generic_name_help": "Use a clear and unique name",
     "modal_edit_secret_title": "Edit secret",
-    "modal_edit_secret_note": "Changes are encrypted on the backend.",
     "modal_edit_secret_name_help": "Reference name used in your source templates",
     "modal_edit_secret_value_help": "New value encrypted in database",
-    "modal_duplicate_subtitle": "Copy of the element and its links",
     "modal_duplicate_note": "The copy keeps the content and links of the original. Choose the name of the copy.",
     "modal_duplicate_name_help": "The name must be unique.",
     "duplicate_name_taken": "The name “{name}” is already used.",
-    "modal_delete_subtitle": "Permanent deletion",
     "modal_delete_warning": "This action cannot be undone.",
-    "modal_delete_type": "Element",
     "secrets_edit_disabled": "Secret editing is disabled",
-    "secrets_state_enabled": "Secrets enabled",
-    "secrets_state_disabled": "Secrets disabled",
     "secret_value": "Secret value",
     "bundle": {
       "back": "Back",
@@ -569,18 +590,93 @@
     "sync": {
       "conflict": "Conflicts with the Git repository: settle it in Settings › Connectors",
       "conflicts": "{count} Git conflict(s)"
+    },
+    "search": "Search by name or ID",
+    "new": {
+      "source": "New source",
+      "item": "New item",
+      "view": "New view",
+      "secret": "New secret"
+    },
+    "kinds": {
+      "source": "Source",
+      "item": "Item",
+      "view": "View",
+      "secret": "Secret"
+    },
+    "columns": {
+      "detail": "Details",
+      "type": "Source type"
+    },
+    "source_types": {
+      "all": "All",
+      "file": "File",
+      "url": "URL",
+      "database": "Database",
+      "text": "Text",
+      "execute": "Execution",
+      "unknown": "Unknown"
+    },
+    "source_details": {
+      "none": "No configuration",
+      "invalid": "Unreadable configuration",
+      "local": "Local file",
+      "external": "External URL",
+      "static": "Static"
+    },
+    "item_modes": {
+      "visual": "Visual",
+      "free": "Free",
+      "free_detail": "Free HTML / JS"
+    },
+    "view_items": "{count} item(s)",
+    "empty": {
+      "source": "Add a data source to use it in your items.",
+      "item": "Create an item to shape the data of a source.",
+      "view": "Create a view to assemble your items.",
+      "secret": "Store your API keys, passwords and access tokens here.",
+      "filtered": "Nothing matches the search or the filter.",
+      "reset": "Reset filters"
+    },
+    "secrets_disabled_help": "Creating and editing secrets is disabled on this instance.",
+    "error_unknown": "Unknown error",
+    "rename": "Rename",
+    "state": {
+      "saved": "Saved",
+      "modified": "Unsaved"
+    },
+    "linked_sources": {
+      "pick": "Link a source…",
+      "none": "No linked source.",
+      "raw_data": "Raw data",
+      "get_load_error": "Unable to load the GET variables of this source.",
+      "get_save_error": "Unable to save the GET variables.",
+      "all_linked": "All sources are already linked",
+      "preview": "Preview the data",
+      "open": "Open the source in a new tab",
+      "unlink": "Unlink this source",
+      "raw_data_hint": "Data of all linked sources, as the item receives it"
+    },
+    "save_shortcut": "Save (Ctrl+S)",
+    "help": {
+      "open": "Help",
+      "hint": "Open the cheat sheet (F1)",
+      "title": "Cheat sheet",
+      "search": "Search a variable, a filter, an example…",
+      "topics": "Topics",
+      "empty": "No result for “{query}”.",
+      "full_doc": "Full documentation",
+      "insert": "Insert",
+      "inserted": "Inserted"
     }
   },
   "templateVariables": {
     "title": "Available variables",
-    "context": {
-      "item": "Central reference for item templates and linked source data.",
-      "source": "Central reference for source templates, dependencies, and loops."
-    },
     "scope": {
       "items_sources": "Items / sources",
       "sources_only": "Sources",
       "source_loop": "Source loop",
+      "source_query": "SQL query",
       "object_loop": "Item loop",
       "template_variables": "Template variables"
     },
@@ -590,6 +686,7 @@
     "var": "Accesses global computed variables configured in the visual template.",
     "var_loop": "Accesses computed variables inside the current visual template loop.",
     "secret": "Accesses an encrypted secret in a source template. The secret filter decrypts the value on the backend.",
+    "param": "In the query of a database source, binds the value to the query instead of inserting it: it can no longer be interpreted as SQL. Do not wrap it in quotes. A list yields one placeholder per item, for an IN (...).",
     "source_item": "Only available in a source with a loop. Represents the current element from the iterated collection.",
     "value": "In an item template loop, contains the current value.",
     "key": "In an item template loop, contains the index or key for the current value.",
@@ -600,10 +697,35 @@
     "title": "Default GET variable values",
     "help": "These values are only used in previews and editors.",
     "source_title": "Source GET variables",
+    "defaults_title": "Default values",
     "source_help": "Values saved with the source and used by default in previews and editors.",
-    "object_variable_title": "GET variables",
-    "object_variable_help": "Local override for this item variable. By default, the source value is used.",
-    "default_placeholder": "Default value"
+    "default_placeholder": "Default value",
+    "rules": {
+      "title": "Value checks",
+      "help": "Optional. A value that breaks its rule makes the source fail, instead of being inserted into the query, URL or path.",
+      "type": "Expected type",
+      "types": {
+        "none": "No check",
+        "string": "Text",
+        "int": "Integer",
+        "number": "Number",
+        "bool": "Boolean",
+        "enum": "List of values"
+      },
+      "required": "Required",
+      "min": "Minimum",
+      "max": "Maximum",
+      "minLength": "Min. length",
+      "maxLength": "Max. length",
+      "pattern": "Pattern (regular expression)",
+      "pattern_help": "The pattern must match the whole value.",
+      "values": "Allowed values",
+      "values_help": "Comma separated.",
+      "values_missing": "Enter at least one value, comma separated: without values, the source fails.",
+      "strict": "Ignore unchecked variables",
+      "strict_help": "The source only receives the variables that have a rule; other URL parameters are hidden from it.",
+      "unused": "not used in the source"
+    }
   },
   "edititem": {
     "header": "Item",
@@ -618,23 +740,19 @@
     "preview_query_placeholder": "var=value&lang=en",
     "preview_reload": "Reload",
     "templates": {
-      "open": "Templates",
       "title": "Template library",
       "subtitle": "Choose a template, then enter its data.",
-      "choose": "Choose a template",
-      "demo": "Preview",
       "unavailable": "This template is no longer available. Choose another one.",
       "use": "Use this template",
       "selected": "Selected template",
       "change": "Change template",
       "convert_to_free": "Convert to free mode",
-      "convert_confirm": "Converting this item to free mode will generate HTML and JavaScript from the current template. After saving, you will not be able to switch it back to template mode. Continue?"
+      "convert_confirm": "Converting this item to free mode will generate HTML and JavaScript from the current template. After saving, you will not be able to switch it back to template mode. Continue?",
+      "change_title": "Change template?",
+      "change_text": "Settings that exist in both templates (title, collection, colour…) are kept. The others are lost and the new template will need completing. Nothing is saved until you save."
     },
     "visual": {
       "configuration": "Data configuration",
-      "template_placeholder": "{'{{ total_revenue }} $'}",
-      "data_path_placeholder": "items",
-      "options_section": "Options & Features",
       "fields": {
         "title": "Title",
         "value": "Value",
@@ -683,14 +801,40 @@
         "orderDirection": "Sort direction",
         "globalVariables": "Global variables",
         "loopVariables": "Loop variables"
+      },
+      "ui": {
+        "incomplete": "Configuration to complete",
+        "to_complete": "To complete",
+        "columns_first": "Configure the table columns first",
+        "none": "None",
+        "custom": "Custom",
+        "custom_color": "Custom colour",
+        "find_key": "Find a key",
+        "loading": "Loading…",
+        "no_key": "No key detected in the first element.",
+        "add_rule": "Add a rule",
+        "add_variable": "Add a variable",
+        "variable_name": "name",
+        "variable_name_rule": "Letters, digits and _ only. The name must start with a letter or _.",
+        "or": "or",
+        "op": {
+          "lt": "Less than",
+          "lte": "Less than or equal to",
+          "gt": "Greater than",
+          "gte": "Greater than or equal to",
+          "between": "Between",
+          "eq": "Equal to",
+          "neq": "Different from",
+          "contains": "Contains",
+          "not_contains": "Does not contain",
+          "empty": "Is empty",
+          "not_empty": "Is not empty"
+        }
       }
     },
-    "mode_label": "Editing mode",
     "global": {
       "syntax": "Syntax",
-      "examples": "Examples",
-      "documentation": "Integrated documentation",
-      "docsbytype": "Each section contains its own dedicated documentation"
+      "examples": "Examples"
     },
     "bootstrap": {
       "description": "Use Bootstrap classes in your HTML code to unify and customize the visual rendering of your items. The documentation contains many examples for each desired rendering."
@@ -718,6 +862,18 @@
       "events": "Interactions",
       "events_description": "The diagram emits an event on every interaction, which the JavaScript code of the object can listen to."
     },
+    "echarts": {
+      "description": "ECharts allows you to create data charts: lines, bars, pies, gauges, heatmaps, and so on. Must be contained in a 'div' tag with the 'data-echarts' attribute, holding the ECharts 'option' object in JSON. Refer to the documentation for the list of options.",
+      "dump": "The configuration can also be built from your source data. The 'safe' filter is not needed.",
+      "sizing": "Sizing",
+      "sizing_description": "Settings specific to Datalchemist go under the '_dc' key, which is not passed to ECharts. Without any setting, the chart is 400 pixels high.",
+      "sizing_aspect": "Height computed from the width, keeping the given proportions. Recommended: it adapts to every screen size. 'minHeight' and 'maxHeight' bound the result.",
+      "sizing_fixed": "Fixed height, in pixels.",
+      "renderer": "Rendering engine: 'canvas' (default) or 'svg'.",
+      "events": "Interactions",
+      "events_description": "The chart emits an event on its 'div' tag on every interaction, which the JavaScript code of the object can listen to. 'event.detail.params' holds the ECharts information about the element involved.",
+      "ready": "Emitted once the chart is displayed. 'event.detail.chart' gives the ECharts instance, for what JSON cannot express: formatting functions, data updates, and so on."
+    },
     "nunjucks": {
       "description": "Nunjucks allows you to define templates. Use the data from your sources to build your structure on these data (loops, conditions, ...). Refer to the documentation for more information.",
       "customfilter": "Additional filters",
@@ -739,16 +895,11 @@
     },
     "javascript": {
       "description": "The JavaScript code is executed after the HTML code and can use Nunjucks. It is important to note that each datalchemist object can contain its own associated JavaScript code, so it is recommended to avoid potential conflicts with other objects by using unique variable or function names and minimizing the impact on the global environment."
-    }
+    },
+    "split": "Both",
+    "split_hint": "Show HTML and JavaScript side by side"
   },
   "editsource": {
-    "type": {
-      "file": "File",
-      "url": "URL",
-      "execute": "Execute a command or a script",
-      "database": "Database",
-      "text": "Creation"
-    },
     "debug": {
       "title": "Loading diagnostics",
       "all_ok": "no source | {n} source loaded without error | {n} sources loaded without error",
@@ -768,8 +919,9 @@
     "format": "Format",
     "database": {
       "connection": "Database connection string",
-      "helper": "See the help on the right for more information about the connection string syntax.",
-      "query": "SQL query"
+      "helper": "Connection string example:",
+      "query": "SQL query",
+      "param_hint": "For a value coming from the URL or from another source, bind it to the query instead of inserting it, without surrounding quotes:"
     },
     "file": {
       "path": "Path",
@@ -794,13 +946,21 @@
       "method": "Method",
       "data": "Data (Body request)",
       "key": "Key",
-      "value": "Value"
+      "value": "Value",
+      "add_header": "Add a header",
+      "show_value": "Show value",
+      "hide_value": "Hide value"
     },
     "text": {
-      "helper": "Enter the item in the selected language. The JINJA syntax is valid."
+      "helper": "Enter the item in the selected language. The JINJA syntax is valid.",
+      "content": "Content"
     },
     "loop": "Loop",
-    "loopinfo": "More information"
+    "tab_get": "GET variables",
+    "side_tabs": "Additional source settings",
+    "loopinfo": "More information",
+    "loop_help_1": "In the loop, the value of each row is available with {token}.",
+    "loop_help_2": "For example, if the loop source returns the fields {id} and {name}, use {idToken} and {nameToken} in the other fields."
   },
   "editview": {
     "header": "View",
@@ -816,12 +976,29 @@
     "header_item": "Header item",
     "size": "Item size",
     "item": "Item",
-    "addrow": "Add row",
-    "additem": "Add item",
-    "removerow": "Remove row",
+    "addrow": "Add a row",
+    "additem": "Add an item",
+    "removerow": "Remove the row",
     "removeitem": "Remove item",
     "float": "Float",
-    "resize": "Adjusted sizing"
+    "resize": "Adjusted sizing",
+    "choose_item": "Choose an item…",
+    "open_item": "Open the item in a new tab",
+    "title_placeholder": "Title (optional)",
+    "move_up": "Move the row up",
+    "move_down": "Move the row down",
+    "move_left": "Move left",
+    "move_right": "Move right",
+    "usage_hint": "Columns used out of the 12 of the row",
+    "resize_hint": "Drag to change the width",
+    "empty_title": "This view is empty",
+    "empty_rows": "Add a row to place your first items.",
+    "empty_grid": "Add an item, then move and resize it with the mouse.",
+    "grid_hint": "Drag an item by its header, resize it by its edges.",
+    "float_help": "On: an item stays where it is dropped. Off: items move up to fill the gaps.",
+    "to_rows_title": "Switch to rows?",
+    "to_rows_text": "The grid will be converted to rows: items are grouped by starting line, and their height, free position and fitted sizing are lost. Nothing is saved until you save.",
+    "to_rows_confirm": "Convert to rows"
   },
   "home": {
     "welcome": "Welcome to DataChemist",
@@ -900,7 +1077,6 @@
   "apitokens": {
     "header": "API tokens",
     "hint": "A token acts with your permissions on the API (Authorization: Bearer header). It can neither manage tokens nor change your password.",
-    "adminHint": "Tokens of every user. Revoking a token cuts its access immediately.",
     "adminSubtitle": "Review and revoke users' API tokens",
     "name": "Name",
     "owner": "User",

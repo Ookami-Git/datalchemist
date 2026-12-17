@@ -1,11 +1,19 @@
 <script setup>
 import { computed, ref, onMounted, inject, watch, provide } from 'vue';
 import axios from 'axios';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import Grid from './view/grid.vue';
 import Row from './view/row.vue';
+import AdminPage from '@/components/admin/ui/AdminPage.vue';
+import AdminCard from '@/components/admin/ui/AdminCard.vue';
+import EditTitle from './common/EditTitle.vue';
+import EditSaveBar from './common/EditSaveBar.vue';
+import { TONES } from '@/components/admin/ui/tones.js';
+import AdminDialog from '@/components/admin/ui/AdminDialog.vue';
 
 const route = useRoute();
+const router = useRouter();
+const goBack = () => router.push({ name: 'edit', query: { tab: 'views' } });
 const apiUrl = inject('apiUrl');
 const save = inject('save');
 const viewInfo = ref(null);
@@ -25,6 +33,17 @@ provide('availableItems', availableItems);
 provide('viewInfo', viewInfo);
 
 const jsonEdit = ref('');
+const jsonCopied = ref(false);
+
+async function copyJson() {
+  try {
+    await navigator.clipboard.writeText(jsonEdit.value);
+    jsonCopied.value = true;
+    setTimeout(() => { jsonCopied.value = false; }, 1500);
+  } catch (error) {
+    console.error('Unable to copy the view JSON', error);
+  }
+}
 
 const cloneData = (value) => JSON.parse(JSON.stringify(value ?? null));
 
@@ -38,10 +57,6 @@ const itemsCount = computed(() => {
   // In row mode, `items` is an array of rows (arrays). In grid mode, each entry is one widget.
   return items.reduce((total, entry) => total + (Array.isArray(entry) ? entry.length : 1), 0);
 });
-
-const modeLabelKey = computed(() =>
-  viewMode.value === 2 ? 'editview.mode_grid' : 'editview.mode_row'
-);
 
 const hasPendingChanges = computed(() => {
   if (!viewInfo.value || !initialState.value.viewInfo) {
@@ -59,6 +74,24 @@ const setInitialState = () => {
     viewInfo: cloneData(viewInfo.value),
     parameters: cloneData(parameters.value)
   };
+};
+
+// Passer de la grille aux rangées aplatit la mise en page : hauteurs,
+// positions libres et réglages par objet sont perdus. On le dit avant.
+const showRowsConfirm = ref(false);
+
+const requestMode = (mode) => {
+  if (mode === viewMode.value) return;
+  if (mode === 1 && itemsCount.value > 0) {
+    showRowsConfirm.value = true;
+    return;
+  }
+  viewMode.value = mode;
+};
+
+const confirmRowsMode = () => {
+  showRowsConfirm.value = false;
+  viewMode.value = 1;
 };
 
 const openJsonModal = () => {
@@ -151,9 +184,34 @@ const updateView = async () => {
     });
     setInitialState();
     save.value.status.show();
+    return true;
   } catch (error) {
     console.error('Error while saving', error);
     save.value.status.error();
+    return false;
+  }
+};
+
+// L'aperçu ouvre la vue enregistrée : avec des modifications en attente, on
+// enregistre d'abord pour ne pas montrer l'ancienne version.
+const isSavingForPreview = ref(false);
+
+const openPreview = async () => {
+  if (!viewInfo.value) return;
+  // Ouvert dans le geste de clic, sinon le navigateur bloque le nouvel onglet.
+  const tab = window.open('', '_blank');
+  if (hasPendingChanges.value) {
+    isSavingForPreview.value = true;
+    const saved = await updateView();
+    isSavingForPreview.value = false;
+    if (!saved) {
+      tab?.close();
+      return;
+    }
+  }
+  const { href } = router.resolve({ name: 'view', params: { viewid: viewInfo.value.id } });
+  if (tab) {
+    tab.location.href = new URL(href, window.location.href).href;
   }
 };
 
@@ -179,122 +237,84 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="admin-edit-view-page container-fluid px-0 py-1 py-lg-2">
-    <div class="d-flex flex-column gap-3 gap-xxl-4">
-      <header class="card admin-edit-view-hero shadow-sm">
-        <div class="card-body p-3 p-lg-4 d-flex flex-column gap-3">
-          <div class="d-flex flex-wrap align-items-center gap-3">
-            <div class="admin-edit-view-hero-icon">
-              <i class="bi bi-columns-gap"></i>
-            </div>
-            <div class="admin-edit-view-title-wrap me-auto">
-              <p class="admin-edit-view-kicker mb-0">{{ $t('menu.edit') }}</p>
-              <h5 class="mb-0 fw-bold text-gradient">{{ viewInfo ? viewInfo.name : $t('editview.header') }}</h5>
-              <p class="mb-0 small text-secondary">{{ $t('editview.subtitle') }}</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <span v-if="viewInfo" class="badge rounded-pill admin-edit-view-state-chip text-bg-light border-subtle">
-                <i class="bi bi-hash me-1"></i>{{ viewInfo.id }}
-              </span>
-              <span class="badge rounded-pill admin-edit-view-state-chip text-bg-primary">
-                <i class="bi" :class="viewMode === 2 ? 'bi-grid-3x3-gap-fill' : 'bi-list-ul'"></i> {{ $t(modeLabelKey) }}
-              </span>
-              <span class="badge rounded-pill admin-edit-view-state-chip text-bg-secondary">
-                {{ itemsCount }} {{ $t('editview.item') }}
-              </span>
-            </div>
-          </div>
+  <section class="adm adm-scope is-single is-wide admin-edit-view-page">
+    <AdminPage compact :title="viewInfo?.name || $t('editview.header')" :subtitle="$t('editview.subtitle')"
+      icon="bi bi-grid-1x2-fill" color="245, 158, 11" :back="$t('menu.edit')" @back="goBack">
+      <template v-if="viewInfo" #title>
+        <EditTitle v-model="viewInfo.name" />
+      </template>
+      <template v-if="viewInfo" #side>
+        <span class="adm-pill" :style="{ '--adm-c': TONES.off }">ID {{ viewInfo.id }}</span>
+        <span class="adm-pill">{{ $t('edit.view_items', { count: itemsCount }) }}</span>
+        <EditSaveBar part="state" :dirty="hasPendingChanges" />
+        <EditSaveBar :dirty="hasPendingChanges" />
+      </template>
 
-          <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pt-2 border-top border-subtle">
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <RouterLink type="button" class="btn btn-light btn-sm px-3 rounded-pill" :to="{ name: 'edit', query: { tab: 'views' } }" active-class="active">
-                <i class="bi bi-arrow-left me-1"></i>{{ $t('menu.edit') }}
-              </RouterLink>
-              <RouterLink v-if="viewInfo" type="button" class="btn btn-outline-primary btn-sm px-3 rounded-pill"
-                :title="$t('global.preview_saved_hint')" :to="{ name: 'view', params: { viewid: viewInfo.id } }"
-                target="_blank">
-                <i class="bi bi-eye-fill me-1"></i>{{ $t('global.preview') }}
-              </RouterLink>
-              <button type="button" class="btn btn-outline-secondary btn-sm px-3 rounded-pill" @click="openJsonModal">
-                <i class="bi bi-code-slash me-1"></i>JSON
-              </button>
-            </div>
+      <div v-if="isLoading" class="adm-skeleton" role="status" :aria-label="$t('editview.loading')"></div>
 
-            <div class="flex-grow-1 max-w-md-50" v-if="viewInfo">
-              <div class="input-group input-group-sm admin-edit-view-name-input-modern">
-                <span class="input-group-text bg-transparent border-end-0 text-secondary"><i class="bi bi-tag"></i></span>
-                <input type="text" class="form-control border-start-0 ps-0" :placeholder="$t('edit.name')" :aria-label="$t('edit.name')"
-                  v-model="viewInfo.name">
-              </div>
-            </div>
-
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <span class="small text-secondary fw-semibold">{{ $t('editview.mode') }}</span>
-              <div class="btn-group btn-group-sm rounded-pill p-1 bg-body-tertiary border border-subtle" role="group">
-                <button type="button" class="btn rounded-pill px-3 py-1 border-0" :class="viewMode === 2 ? 'btn-primary shadow-sm' : 'btn-light text-secondary bg-transparent'" @click="viewMode = 2">
-                  <i class="bi bi-grid-3x3-gap-fill me-1"></i>{{ $t('editview.mode_grid') }}
-                </button>
-                <button type="button" class="btn rounded-pill px-3 py-1 border-0" :class="viewMode === 1 ? 'btn-primary shadow-sm' : 'btn-light text-secondary bg-transparent'" @click="viewMode = 1">
-                  <i class="bi bi-list-ul me-1"></i>{{ $t('editview.mode_row') }}
-                </button>
-              </div>
-            </div>
-          </div>
+      <div v-else-if="loadError" class="adm-banner is-danger" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <strong>{{ $t('editview.loaderror') }}</strong>
+          <div>{{ loadError }}</div>
         </div>
-      </header>
-
-      <article v-if="isLoading" class="card admin-edit-view-panel shadow-sm">
-        <div class="card-body p-4 d-flex align-items-center gap-2 text-secondary">
-          <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-          <span>{{ $t('editview.loading') }}</span>
-        </div>
-      </article>
-
-      <article v-else-if="loadError" class="card admin-edit-view-panel shadow-sm">
-        <div class="card-body p-4">
-          <div class="alert alert-danger mb-3" role="alert">
-            <strong>{{ $t('editview.loaderror') }}</strong>
-            <div class="small mt-1">{{ loadError }}</div>
-          </div>
-          <button type="button" class="btn btn-outline-danger btn-sm" @click="loadViewEditor()">
-            <i class="bi bi-arrow-clockwise me-1"></i>{{ $t('editview.retry') }}
-          </button>
-        </div>
-      </article>
-
-      <article v-else-if="viewInfo" class="card admin-edit-view-panel admin-edit-view-editor-panel shadow-sm">
-        <div class="card-body p-0 d-flex flex-column">
-          <div class="admin-edit-view-panel-head px-3 px-lg-4 py-3">
-            <h5 class="admin-edit-view-panel-title mb-1">{{ $t('editview.config_title') }}</h5>
-            <p class="small text-secondary mb-0">{{ $t('editview.config_help') }}</p>
-          </div>
-
-          <div class="admin-edit-view-workspace p-3 p-lg-4">
-            <Grid v-if="viewMode === 2" />
-            <Row v-else-if="viewMode === 1" />
-          </div>
-        </div>
-      </article>
-    </div>
-
-    <div class="modal fade" tabindex="-1" :class="{ show: showJsonModal }"
-      :style="{ display: showJsonModal ? 'block' : 'none', background: 'rgba(0,0,0,0.3)' }"
-      @click.self="showJsonModal = false">
-      <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">JSON</h5>
-            <button type="button" class="btn-close" @click="showJsonModal = false"></button>
-          </div>
-          <div class="modal-body">
-            <textarea readonly v-model="jsonEdit" rows="12" class="form-control json-modal mb-2"></textarea>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" @click="showJsonModal = false">{{ $t('global.close')
-            }}</button>
-          </div>
-        </div>
+        <button type="button" class="adm-btn" @click="loadViewEditor()">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>{{ $t('editview.retry') }}
+        </button>
       </div>
-    </div>
+
+      <AdminCard v-else-if="viewInfo" flush :title="$t('editview.config_title')" :hint="$t('editview.config_help')"
+        class="admin-edit-view-editor-panel">
+        <template #tools>
+          <div class="adm-filters" role="group" :aria-label="$t('editview.mode')">
+            <button type="button" :class="{ 'is-active': viewMode === 2 }" :aria-pressed="viewMode === 2"
+              @click="requestMode(2)">
+              <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>{{ $t('editview.mode_grid') }}
+            </button>
+            <button type="button" :class="{ 'is-active': viewMode === 1 }" :aria-pressed="viewMode === 1"
+              @click="requestMode(1)">
+              <i class="bi bi-list-ul" aria-hidden="true"></i>{{ $t('editview.mode_row') }}
+            </button>
+          </div>
+          <div class="adm-toolbar-end">
+            <button type="button" class="adm-btn is-soft" @click="openJsonModal">
+              <i class="bi bi-code-slash" aria-hidden="true"></i>JSON
+            </button>
+            <button type="button" class="adm-btn is-primary" :disabled="isSavingForPreview" @click="openPreview">
+              <i class="bi bi-eye-fill" aria-hidden="true"></i>
+              {{ hasPendingChanges ? $t('global.save_and_preview') : $t('global.preview') }}
+            </button>
+          </div>
+        </template>
+
+        <div class="admin-edit-view-workspace p-3">
+          <Grid v-if="viewMode === 2" />
+          <Row v-else-if="viewMode === 1" />
+        </div>
+      </AdminCard>
+    </AdminPage>
+
+    <AdminDialog v-if="showRowsConfirm" danger :title="$t('editview.to_rows_title')" icon="bi bi-list-ul"
+      @close="showRowsConfirm = false">
+      <p class="mb-0">{{ $t('editview.to_rows_text') }}</p>
+      <template #footer>
+        <button type="button" class="adm-btn" @click="showRowsConfirm = false">{{ $t('global.cancel') }}</button>
+        <button type="button" class="adm-btn is-danger" @click="confirmRowsMode">
+          {{ $t('editview.to_rows_confirm') }}
+        </button>
+      </template>
+    </AdminDialog>
+
+    <AdminDialog v-if="showJsonModal" title="JSON" :subtitle="viewInfo?.name" icon="bi bi-code-slash" size="lg"
+      @close="showJsonModal = false">
+      <textarea readonly :value="jsonEdit" rows="16" class="form-control json-modal" spellcheck="false"></textarea>
+      <template #footer>
+        <button type="button" class="adm-btn" @click="copyJson">
+          <i :class="jsonCopied ? 'bi bi-check2' : 'bi bi-clipboard'" aria-hidden="true"></i>
+          {{ jsonCopied ? $t('global.copied') : $t('global.copy') }}
+        </button>
+        <button type="button" class="adm-btn is-primary" @click="showJsonModal = false">{{ $t('global.close') }}</button>
+      </template>
+    </AdminDialog>
   </section>
 </template>

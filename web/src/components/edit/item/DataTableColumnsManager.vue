@@ -373,7 +373,7 @@ function previewValueForKey(key) {
 </script>
 
 <template>
-  <div class="columns-manager-wrapper border rounded-3 p-3 bg-body shadow-xs mb-3">
+  <div class="columns-manager-wrapper">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h6 class="m-0 fw-semibold text-body d-flex align-items-center gap-2">
         <i class="bi bi-layout-three-columns text-primary"></i>

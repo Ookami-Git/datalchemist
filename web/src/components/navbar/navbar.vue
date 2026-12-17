@@ -1,5 +1,5 @@
 <script setup>
-import { watch, ref, inject, onMounted, onBeforeUnmount } from 'vue';
+import { watch, ref, inject, computed, onMounted, onBeforeUnmount } from 'vue';
 import item from './item.vue'
 import dropdown from './dropdown.vue';
 import NavbarFilter from './filter.vue';
@@ -11,6 +11,11 @@ const route = useRoute();
 const router = useRouter();
 
 const parameter = inject('parameters');
+
+// Le logo mène droit à la vue par défaut. Passer par la page d'accueil, qui
+// redirige à son tour, laissait l'accueil affiché quand on partait déjà de
+// cette vue.
+const homeTarget = computed(() => (parameter.value.defaultview ? `/view/${parameter.value.defaultview}` : '/'));
 const apiUrl = inject('apiUrl');
 const save = inject('save');
 const requestNoTransition = inject('skipNextRouteTransition', null);
@@ -137,9 +142,9 @@ const toggleSidebar = () => {
           ? 'flex-column align-items-center gap-2'
           : 'align-items-center justify-content-center sidebar-header-expanded'
       ]">
-        <a href="#" class="d-inline-flex align-items-center sidebar-logo-link">
+        <RouterLink :to="homeTarget" class="d-inline-flex align-items-center sidebar-logo-link">
           <img src="/logo.png" alt="Logo" style="height: 40px;">
-        </a>
+        </RouterLink>
         <button v-if="!forceCollapsed" type="button"
           class="btn btn-sm d-inline-flex align-items-center justify-content-center sidebar-toggle"
           @click="toggleSidebar" :aria-label="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">

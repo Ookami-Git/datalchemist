@@ -170,12 +170,20 @@ type Sync_states struct {
 	Hash      string `gorm:"not null"`
 }
 
+// L'annuaire LDAP n'a pas de ligne dans Connectors (il se configure par les
+// paramètres `ldap_*`) : son nom de connecteur ne sert qu'aux liens de groupes.
+const (
+	LdapConnector = "ldap"
+	LdapUserType  = "ldap"
+)
+
 // Group_links lie un groupe local à un groupe d'un fournisseur externe. Le
 // couple est libre : un groupe local peut être alimenté par plusieurs groupes
-// GitLab, et un même groupe GitLab peut alimenter plusieurs groupes locaux.
-// ExternalID est l'identifiant numérique du groupe, stable au renommage comme
-// au déplacement ; ExternalPath son chemin complet, seul disponible quand le
-// connecteur n'a que les claims OIDC. L'un des deux suffit.
+// externes, et un même groupe externe peut alimenter plusieurs groupes locaux.
+// Pour GitLab, ExternalID est l'identifiant numérique du groupe, stable au
+// renommage comme au déplacement ; ExternalPath son chemin complet, seul
+// disponible quand le connecteur n'a que les claims OIDC. L'un des deux
+// suffit. Pour LDAP, ExternalPath est le DN du groupe et ExternalID reste vide.
 type Group_links struct {
 	ID           uint   `gorm:"primary_key" json:"id"`
 	Connector    string `gorm:"index:idx_group_link,unique;not null" json:"connector"`

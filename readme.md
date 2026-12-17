@@ -163,7 +163,7 @@ sudo systemctl enable --now datalchemist
 
 Prerequisites:
 
-- Go 1.25+
+- Go 1.26+
 - Node.js 22+ with pnpm 11+ (releases are built with Node 24). pnpm is pinned by
   the `packageManager` field in `web/package.json`; run `corepack enable pnpm`
   once and the correct version is used automatically.
@@ -318,9 +318,18 @@ The **Settings › Connectors** tab also accepts a GitLab connector, which lets 
 - **Sign-in.** `GET /api/auth/gitlab` redirects to GitLab, `GET /api/auth/gitlab/callback` exchanges the code and opens the usual session. The `state` and the PKCE verifier travel in a short-lived, http-only cookie, so nothing is kept server-side.
 - **Group mapping.** Each local group can be linked to any number of GitLab groups, by full path (`group/subgroup`) or by numeric id, in **Settings › Groups**. A GitLab group may feed several local groups.
 - **Membership is recomputed on every sign-in.** Linked groups are granted or revoked according to what GitLab answers; memberships on groups that carry no link are left untouched, so hand-assigned roles survive.
-- **Provisioning.** An unknown user gets an account (type `gitlab`) on first sign-in, but only if at least one linked group matches — the mapping is the allow list. An account of type `gitlab` cannot sign in with a password, and a name already taken by a local or LDAP account is never taken over.
+- **Provisioning (optional).** With *Create accounts on first sign-in* enabled (the default), an unknown user gets an account (type `gitlab`) on first sign-in, but only if at least one linked group matches — the mapping is the allow list. Disabled, GitLab accounts are declared by hand in **Settings › Users**. An account of type `gitlab` cannot sign in with a password, and a name already taken by a local or LDAP account is never taken over.
 - **Groups source.** With the `read_api` scope, groups are read from `GET /api/v4/groups` (paginated), which gives their numeric id and honours the exact `min_access_level` filter. Without it, only the OpenID Connect claims are read: they carry paths only, and GitLab distinguishes just Developer, Maintainer and Owner. A refused API call is reported rather than silently degraded, since falling back would quietly drop the accesses granted by id.
 - **Requirements.** An OAuth application on GitLab (user, group or instance owned) with the redirect URI shown in the connector tab, the scopes `openid profile email` (plus `read_api` if enabled), and the instance secret key (`--secretkey`), which encrypts the application secret at rest.
+
+### LDAP groups
+
+The LDAP connector (**Settings › Connectors**) can also feed local groups, the same way the GitLab connector does.
+
+- **Group mapping.** In **Settings › Groups**, link a local group to any number of LDAP groups by their DN (`cn=team,ou=groups,dc=example,dc=com`). The comparison ignores case and spaces around separators.
+- **Groups read.** On sign-in the server reads the `memberOf` attribute of the user entry (Active Directory, OpenLDAP with the memberof overlay), then searches the groups naming the user in `member`, `uniqueMember` or `memberUid`. Nested groups are followed level by level. The search runs under the base DN. The Active Directory primary group (usually *Domain Users*) is not part of `memberOf` and is not read.
+- **Membership is recomputed on every sign-in**, with the same rule as GitLab: only linked groups are granted or revoked, hand-assigned roles on other groups survive. With no LDAP link declared, groups are not read at all. If the groups cannot be read, the sign-in is refused rather than revoking everything.
+- **Provisioning (optional).** With *Create accounts on first sign-in* enabled, an unknown user who authenticates against the directory and belongs to at least one linked group gets an account of type `ldap`, named after the login attribute as the directory spells it. A name already taken by an account of another type is never taken over. Disabled (the default), LDAP accounts are declared by hand.
 
 ## 🧭 YAML Navigation Menu
 
@@ -353,6 +362,9 @@ The **Settings › Connectors** tab also accepts a GitLab connector, which lets 
 - GET variables:
   - `{{ get.foo }}` returns array (if multiple values)
   - `{{ get.foo[0] }}` returns first value
+- GET variables come from the URL, so any viewer chooses them. Two optional protections (see the API guide for details):
+  - `getRules` in the source definition validates a variable before rendering (`string`, `int`, `number`, `bool`, `enum`, with `required`, `min`/`max`, `minLength`/`maxLength`, `pattern`, `values`); an invalid value makes the source fail. `"getStrict": true` hides undeclared variables from the source.
+  - `{{ get.foo[0] | param }}` in the SQL query of a database source binds the value as a query parameter instead of inserting it (no surrounding quotes).
 
 Example:
 
@@ -360,6 +372,14 @@ Example:
 {{ sid.s1.foo }}
 {{ sn.srcFoo.foo }}
 {{ get.foo[0] }}
+```
+
+```json
+{
+  "src": "database", "type": "sqlite", "path": "data/app.sqlite",
+  "query": "SELECT * FROM people WHERE name = {{ get.name[0] | param }} LIMIT {{ get.limit | first | d('20', true) }}",
+  "getRules": { "limit": { "type": "int", "min": 1, "max": 200 } }
+}
 ```
 
 ## 🎨 Frontend
@@ -463,6 +483,57 @@ document.addEventListener('vueflow:nodeClick', (e) => {
 Available events: `vueflow:nodeClick`, `vueflow:nodeDoubleClick`,
 `vueflow:edgeClick`, `vueflow:connect`, `vueflow:paneClick`.
 
+### Charts (ECharts)
+
+Charts follow the same island contract: the template declares a container
+holding the ECharts [`option`](https://echarts.apache.org/en/option.html) object
+as JSON, and the item mounts the chart after rendering. The library is loaded on
+demand, the first time a view contains a chart.
+
+```html
+<div data-echarts>
+{
+  "_dc": { "aspectRatio": "16/9", "maxHeight": "480px" },
+  "tooltip": { "trigger": "axis" },
+  "xAxis": { "type": "category", "data": ["Mon", "Tue", "Wed"] },
+  "yAxis": { "type": "value" },
+  "series": [{ "type": "bar", "data": [12, 18, 9] }]
+}
+</div>
+```
+
+As for Vue Flow, `{{ myOption | dump }}` works without `| safe`. The object is
+handed to `setOption` untouched, apart from two things: the `_dc` key is removed,
+and `backgroundColor` defaults to `transparent` so the chart blends into its
+card. The chart follows the active light/dark theme, is resized with its
+container and is disposed when the item is re-rendered or left.
+
+Keys under `_dc`:
+
+| Key           | Default             | Purpose                                                      |
+| ------------- | ------------------- | ------------------------------------------------------------ |
+| `height`      | `"400px"`           | Fixed height in pixels (`"fill"` is not supported)           |
+| `aspectRatio` | –                   | `"16/9"`, `"16:9"` or a number: height derived from the width |
+| `minHeight`   | `120px` with a ratio | Lower bound                                                  |
+| `maxHeight`   | –                   | Upper bound                                                  |
+| `renderer`    | `"canvas"`          | `"canvas"` or `"svg"`                                        |
+
+Functions (formatter callbacks, …) cannot be written in JSON. String formatters
+(`"{b}: {c}"`) cover most cases; for the rest, the item's `javascript` field
+receives the instance through the `echarts:ready` event, dispatched on the
+container. The script runs before the chart is mounted, so the listener is
+always registered in time:
+
+```js
+document.querySelector('#mychart').addEventListener('echarts:ready', (e) => {
+  e.detail.chart.setOption({ tooltip: { valueFormatter: (v) => v + ' %' } });
+});
+```
+
+Interactions are bridged the same way, with the ECharts event parameters in
+`e.detail.params`: `echarts:click`, `echarts:dblclick`,
+`echarts:legendselectchanged`, `echarts:datazoom`.
+
 ## 🧾 Issues & Roadmap
 
 - [x] URL source with proxy + user/password (release 0.2.2)
@@ -473,7 +544,7 @@ Available events: `vueflow:nodeClick`, `vueflow:nodeDoubleClick`,
 - [ ] View options: padding toggle, uniform object size, header color
 - [ ] Export/Import of sources/objects/views
 - [ ] Custom logo upload (Base64, DB-stored)
-- [ ] LDAP create user on first login (configurable)
+- [x] LDAP create user on first login (configurable)
 - [ ] Paginated table object
 
 ## 🧪 Development Notes

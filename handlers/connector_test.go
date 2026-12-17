@@ -133,7 +133,7 @@ func TestGroupLinksEndpointsValidateTheirTargets(t *testing.T) {
 	// Groupe absent, connecteur inconnu, corps vide : autant de refus.
 	for _, tc := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/group/abc/links", ""},
-		{http.MethodGet, "/api/group/1/links?connector=ldap", ""},
+		{http.MethodGet, "/api/group/1/links?connector=saml", ""},
 		{http.MethodPost, "/api/group/1/links", `{}`},
 		{http.MethodPost, "/api/group/999/links", `{"external_path":"datalchemist"}`},
 	} {
@@ -166,6 +166,41 @@ func TestGroupLinksEndpointsValidateTheirTargets(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/links", nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "datalchemist/core") {
 		t.Fatalf("liste des liens inattendue : %d %s", w.Code, w.Body.String())
+	}
+
+	// Un lien LDAP (le DN du groupe) vit à part de ceux de GitLab.
+	const dn = "cn=core,ou=groups,dc=example,dc=com"
+	w = httptest.NewRecorder()
+	request = httptest.NewRequest(http.MethodPost, "/api/group/1/links?connector=ldap", strings.NewReader(`{"external_path":"`+dn+`"}`))
+	request.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, request)
+	var ldapLink struct {
+		ID        uint   `json:"id"`
+		Connector string `json:"connector"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &ldapLink); err != nil || w.Code != http.StatusOK || ldapLink.Connector != "ldap" {
+		t.Fatalf("add ldap link answered %d: %s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/links", nil))
+	if strings.Contains(w.Body.String(), dn) {
+		t.Fatalf("le lien LDAP apparaît parmi ceux de GitLab : %s", w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/1/links?connector=ldap", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), dn) || strings.Contains(w.Body.String(), "datalchemist/core") {
+		t.Fatalf("liens LDAP inattendus : %d %s", w.Code, w.Body.String())
+	}
+	// Un lien ne se retire que par son connecteur.
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/group/1/links/%d", ldapLink.ID), nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("delete ldap link through gitlab answered %d, want 404", w.Code)
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/group/1/links/%d?connector=ldap", ldapLink.ID), nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("delete ldap link answered %d: %s", w.Code, w.Body.String())
 	}
 
 	w = httptest.NewRecorder()

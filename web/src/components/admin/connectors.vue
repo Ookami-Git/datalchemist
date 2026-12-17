@@ -4,8 +4,18 @@ import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 import ConnectorGitlab from './ConnectorGitlab.vue';
 import ConnectorLdap from './ConnectorLdap.vue';
+import AdminPage from './ui/AdminPage.vue';
+import AdminCard from './ui/AdminCard.vue';
+import AdminDialog from './ui/AdminDialog.vue';
+import AdminSecret from './ui/AdminSecret.vue';
+import AdminTip from './ui/AdminTip.vue';
+import { SECTIONS } from './ui/sections.js';
+import { CONNECTOR_COLORS, TONES } from './ui/tones.js';
 
 const apiUrl = inject('apiUrl');
+const i18n = inject('i18n');
+
+const section = SECTIONS.connectors;
 const save = inject('save');
 const route = useRoute();
 const router = useRouter();
@@ -17,7 +27,7 @@ save.value.safe();
 const CONNECTORS = [
     { id: 'git', icon: 'bi bi-git', titleKey: 'admin.connectors.git.cardTitle', descriptionKey: 'admin.connectors.git.cardDescription' },
     { id: 'gitlab', icon: 'bi bi-gitlab', titleKey: 'admin.connectors.gitlab.cardTitle', descriptionKey: 'admin.connectors.gitlab.cardDescription' },
-    { id: 'ldap', icon: 'bi bi-diagram-3', titleKey: 'admin.connectors.ldap.cardTitle', descriptionKey: 'admin.connectors.ldap.cardDescription' },
+    { id: 'ldap', icon: 'bi bi-diagram-3-fill', titleKey: 'admin.connectors.ldap.cardTitle', descriptionKey: 'admin.connectors.ldap.cardDescription' },
 ];
 
 const selected = computed(() => CONNECTORS.find((connector) => connector.id === route.query.connector) || null);
@@ -37,10 +47,19 @@ const PROVIDERS = [
 ];
 
 const KIND_ICONS = {
-    source: 'bi bi-plug-fill text-primary',
-    item: 'bi bi-box-seam-fill text-success',
-    view: 'bi bi-grid-1x2-fill text-info',
-    secret: 'bi bi-shield-lock-fill text-warning',
+    source: 'bi bi-plug-fill',
+    item: 'bi bi-box-seam-fill',
+    view: 'bi bi-grid-1x2-fill',
+    secret: 'bi bi-shield-lock-fill',
+};
+
+// Teinte de la pastille de chaque nature d'élément en conflit.
+const KIND_HUES = { source: 215, item: 150, view: 190, secret: 40 };
+
+const DIRECTION_ICONS = {
+    merge: 'bi bi-intersect',
+    local: 'bi bi-hdd-fill',
+    remote: 'bi bi-git',
 };
 
 const emptyForm = () => ({
@@ -108,28 +127,24 @@ const dirty = computed(() => formDirty.value || credentialsDirty.value);
 
 const stateChip = computed(() => {
     if (!status.value) {
-        return { key: 'disabled', classes: 'text-bg-secondary', icon: 'bi bi-hourglass' };
+        return { key: 'disabled', color: TONES.off, icon: 'bi bi-hourglass' };
     }
     if (!enabled.value) {
-        return { key: 'disabled', classes: 'text-bg-secondary', icon: 'bi bi-pause-circle' };
+        return { key: 'disabled', color: TONES.off, icon: 'bi bi-pause-circle' };
     }
     if (status.value.running) {
-        return { key: 'running', classes: 'text-bg-info', icon: 'bi bi-arrow-repeat' };
+        return { key: 'running', color: TONES.info, icon: 'bi bi-arrow-repeat' };
     }
     if (status.value.last_error) {
-        return { key: 'error', classes: 'text-bg-danger', icon: 'bi bi-x-octagon-fill' };
+        return { key: 'error', color: TONES.danger, icon: 'bi bi-x-octagon-fill' };
     }
     if (conflicts.value.length > 0) {
-        return { key: 'conflicts', classes: 'text-bg-warning', icon: 'bi bi-exclamation-triangle-fill' };
+        return { key: 'conflicts', color: TONES.warn, icon: 'bi bi-exclamation-triangle-fill' };
     }
-    return { key: 'enabled', classes: 'text-bg-success', icon: 'bi bi-check-circle-fill' };
+    return { key: 'enabled', color: TONES.ok, icon: 'bi bi-check-circle-fill' };
 });
 
 const webhookUrl = computed(() => `${window.location.origin}${window.location.pathname}api/webhook/git`);
-
-const providerIcon = computed(() =>
-    (PROVIDERS.find((provider) => provider.id === form.value.provider) || PROVIDERS[2]).icon
-);
 
 function clone(data) {
     return JSON.parse(JSON.stringify(data));
@@ -213,25 +228,39 @@ const ldapEnabled = computed(() => ldap.value?.ldap === true || ldap.value?.ldap
 const chips = computed(() => {
     const state = gitlab.value?.status;
     let key = 'disabled';
-    let classes = 'text-bg-secondary';
+    let color = TONES.off;
     let icon = 'bi bi-pause-circle';
     if (state?.enabled) {
         key = state.last_error ? 'error' : 'enabled';
-        classes = state.last_error ? 'text-bg-danger' : 'text-bg-success';
+        color = state.last_error ? TONES.danger : TONES.ok;
         icon = state.last_error ? 'bi bi-x-octagon-fill' : 'bi bi-check-circle-fill';
     }
     return {
         git: {
-            classes: stateChip.value.classes,
+            color: stateChip.value.color,
             icon: stateChip.value.icon,
             labelKey: `admin.connectors.git.state.${stateChip.value.key}`,
             params: { count: conflicts.value.length },
         },
-        gitlab: { classes, icon, labelKey: `admin.connectors.gitlab.state.${key}`, params: {} },
+        gitlab: { color, icon, labelKey: `admin.connectors.gitlab.state.${key}`, params: {} },
         ldap: ldapEnabled.value
-            ? { classes: 'text-bg-success', icon: 'bi bi-check-circle-fill', labelKey: 'admin.connectors.ldap.state.enabled', params: {} }
-            : { classes: 'text-bg-secondary', icon: 'bi bi-pause-circle', labelKey: 'admin.connectors.ldap.state.disabled', params: {} },
+            ? { color: TONES.ok, icon: 'bi bi-check-circle-fill', labelKey: 'admin.connectors.ldap.state.enabled', params: {} }
+            : { color: TONES.off, icon: 'bi bi-pause-circle', labelKey: 'admin.connectors.ldap.state.disabled', params: {} },
     };
+});
+
+// Nombre de connecteurs en service, pour le bandeau de la liste.
+const activeCount = computed(() =>
+    [enabled.value, Boolean(gitlab.value?.status?.enabled), ldapEnabled.value].filter(Boolean).length
+);
+
+const conflictSubtitle = computed(() => {
+    const conflict = conflictModal.value?.conflict;
+    if (!conflict) {
+        return '';
+    }
+    const kind = i18n.global.t(`admin.connectors.git.kinds.${conflict.kind}`);
+    return `${kind} · ID ${conflict.id} · ${conflict.reason}`;
 });
 
 // targets résume la cible configurée de chaque connecteur, affichée sous sa
@@ -437,505 +466,413 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <section class="admin-connectors-page container-fluid px-0 py-1 py-lg-2">
-        <div class="d-flex flex-column gap-3 gap-xxl-4">
-            <header v-if="!selected || selected.id === 'git'" class="card admin-connectors-hero shadow-sm">
-                <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
-                    <div class="admin-connectors-hero-icon">
-                        <i :class="selected ? selected.icon : 'bi bi-plug-fill'"></i>
-                    </div>
-                    <div class="flex-grow-1">
-                        <p class="admin-connectors-kicker mb-1">
-                            <a v-if="selected" href="#" class="admin-connectors-back" @click.prevent="backToList">
-                                <i class="bi bi-arrow-left me-1"></i>{{ $t('admin.connectors.header') }}
-                            </a>
-                            <template v-else>{{ $t('admin.header') }}</template>
-                        </p>
-                        <h4 class="mb-1">{{ selected ? $t(selected.titleKey) : $t('admin.connectors.header') }}</h4>
-                        <p class="mb-0 text-secondary">{{ selected ? $t(selected.descriptionKey) : $t('admin.connectors.subtitle') }}</p>
-                    </div>
-                    <span v-if="selected" class="badge rounded-pill admin-connectors-state-chip" :class="stateChip.classes">
-                        <i :class="stateChip.icon" class="me-1"></i>
-                        {{ $t(`admin.connectors.git.state.${stateChip.key}`, { count: conflicts.length }) }}
-                    </span>
-                </div>
-            </header>
+    <ConnectorGitlab v-if="selected?.id === 'gitlab'" @back="backToList" />
 
-            <div v-if="!available && (!selected || selected.id === 'git')" class="alert alert-warning d-flex align-items-center gap-2 mb-0">
-                <i class="bi bi-key-fill"></i>
-                <span>{{ $t('admin.connectors.unavailable') }}</span>
-            </div>
+    <ConnectorLdap v-else-if="selected?.id === 'ldap'" @back="backToList" />
 
-            <div v-if="error && (!selected || selected.id === 'git')" class="alert alert-danger d-flex align-items-start gap-2 mb-0">
-                <i class="bi bi-x-octagon-fill mt-1"></i>
-                <span class="flex-grow-1">{{ error }}</span>
-                <button type="button" class="btn-close" aria-label="Close" @click="error = ''"></button>
-            </div>
+    <!-- Connecteur Git -->
+    <AdminPage v-else-if="selected" :title="$t(selected.titleKey)" :subtitle="$t(selected.descriptionKey)"
+        :icon="selected.icon" :color="CONNECTOR_COLORS.git" :back="$t('admin.connectors.header')" @back="backToList">
+        <template #side>
+            <span class="adm-pill" :style="{ '--adm-c': stateChip.color }">
+                <i :class="stateChip.icon" aria-hidden="true"></i>
+                {{ $t(`admin.connectors.git.state.${stateChip.key}`, { count: conflicts.length }) }}
+            </span>
+        </template>
 
-            <!-- Liste des connecteurs -->
-            <div v-if="!selected" class="row g-3 g-xxl-4">
-                <div v-for="connector in CONNECTORS" :key="connector.id" class="col-12 col-md-6 col-xxl-4">
-                    <article class="card admin-connectors-card shadow-sm h-100" role="button" tabindex="0"
-                        @click="openConnector(connector.id)" @keydown.enter.prevent="openConnector(connector.id)"
-                        @keydown.space.prevent="openConnector(connector.id)">
-                        <div class="card-body p-4 d-flex flex-column gap-3">
-                            <div class="d-flex align-items-start justify-content-between gap-3">
-                                <div class="admin-connectors-card-icon">
-                                    <i :class="connector.icon"></i>
-                                </div>
-                                <span class="badge rounded-pill admin-connectors-state-chip" :class="chips[connector.id].classes">
-                                    <i :class="chips[connector.id].icon" class="me-1"></i>
-                                    {{ $t(chips[connector.id].labelKey, chips[connector.id].params) }}
-                                </span>
-                            </div>
-                            <div>
-                                <h5 class="admin-connectors-panel-title mb-1">{{ $t(connector.titleKey) }}</h5>
-                                <p class="text-secondary small mb-0">{{ $t(connector.descriptionKey) }}</p>
-                            </div>
-                            <div class="mt-auto d-flex align-items-center justify-content-between">
-                                <span v-if="targets[connector.id]" class="small text-secondary text-truncate admin-connectors-card-target"
-                                    :title="targets[connector.id]">
-                                    <i class="bi bi-link-45deg me-1"></i>{{ targets[connector.id] }}
-                                </span>
-                                <span v-else class="small text-secondary">{{ $t('admin.connectors.list.notConfigured') }}</span>
-                                <span class="admin-connectors-card-open ms-2">
-                                    {{ $t('admin.connectors.list.open') }} <i class="bi bi-chevron-right"></i>
-                                </span>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-            </div>
-
-            <ConnectorGitlab v-else-if="selected.id === 'gitlab'" @back="backToList" />
-
-            <ConnectorLdap v-else-if="selected.id === 'ldap'" @back="backToList" />
-
-            <div v-else class="row g-3 g-xxl-4">
-                <!-- Configuration -->
-                <div class="col-12 col-xl-7">
-                    <article class="card admin-connectors-panel shadow-sm h-100">
-                        <div class="card-body p-4 d-flex flex-column gap-3">
-                            <div class="d-flex align-items-center gap-2">
-                                <i :class="providerIcon" class="fs-4"></i>
-                                <h5 class="admin-connectors-panel-title mb-0">{{ $t('admin.connectors.git.title') }}</h5>
-                            </div>
-                            <p class="text-secondary small mb-0">{{ $t('admin.connectors.git.description') }}</p>
-
-                            <div v-if="loading" class="d-flex align-items-center gap-2 text-secondary">
-                                <span class="spinner-border spinner-border-sm" role="status"></span>
-                                <span>…</span>
-                            </div>
-
-                            <template v-else>
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.provider') }}</label>
-                                        <select class="form-select" v-model="form.provider" :disabled="!available">
-                                            <option v-for="provider in PROVIDERS" :key="provider.id" :value="provider.id">
-                                                {{ provider.label }}
-                                            </option>
-                                        </select>
-                                    </div>
-                                    <div class="col-12 col-md-8">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.url') }}</label>
-                                        <input type="url" class="form-control" v-model="form.url" :disabled="!available"
-                                            :placeholder="$t('admin.connectors.git.form.urlPlaceholder')">
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.branch') }}</label>
-                                        <input type="text" class="form-control" v-model="form.branch" :disabled="!available"
-                                            placeholder="main">
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.directory') }}</label>
-                                        <input type="text" class="form-control" v-model="form.directory" :disabled="!available"
-                                            placeholder="datalchemist">
-                                        <div class="form-text">{{ $t('admin.connectors.git.form.directoryHelp') }}</div>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.pollInterval') }}</label>
-                                        <input type="number" min="10" step="10" class="form-control" v-model="form.poll_interval"
-                                            :disabled="!available">
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.username') }}</label>
-                                        <input type="text" class="form-control" v-model="form.username" :disabled="!available"
-                                            placeholder="git">
-                                        <div class="form-text">{{ $t('admin.connectors.git.form.usernameHelp') }}</div>
-                                    </div>
-                                    <div class="col-12 col-md-8">
-                                        <label class="form-label d-flex align-items-center gap-2">
-                                            {{ $t('admin.connectors.git.form.token') }}
-                                            <span class="badge rounded-pill"
-                                                :class="settings?.has_token ? 'text-bg-success' : 'text-bg-secondary'">
-                                                {{ settings?.has_token ? $t('admin.connectors.git.form.set') : $t('admin.connectors.git.form.notSet') }}
-                                            </span>
-                                        </label>
-                                        <div class="input-group">
-                                            <input type="password" class="form-control" v-model="credentials.token"
-                                                autocomplete="new-password" :disabled="!available || clear.token"
-                                                :placeholder="settings?.has_token ? $t('admin.connectors.git.form.unchanged') : ''">
-                                            <button v-if="settings?.has_token" type="button" class="btn btn-outline-secondary"
-                                                :class="{ active: clear.token }" @click="clear.token = !clear.token">
-                                                {{ $t('admin.connectors.git.form.clear') }}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label d-flex align-items-center gap-2">
-                                            {{ $t('admin.connectors.git.form.passphrase') }}
-                                            <span class="badge rounded-pill"
-                                                :class="settings?.has_passphrase ? 'text-bg-success' : 'text-bg-secondary'">
-                                                {{ settings?.has_passphrase ? $t('admin.connectors.git.form.set') : $t('admin.connectors.git.form.notSet') }}
-                                            </span>
-                                        </label>
-                                        <div class="input-group">
-                                            <input type="password" class="form-control" v-model="credentials.passphrase"
-                                                autocomplete="new-password" :disabled="!available || clear.passphrase"
-                                                :placeholder="settings?.has_passphrase ? $t('admin.connectors.git.form.unchanged') : ''">
-                                            <button v-if="settings?.has_passphrase" type="button" class="btn btn-outline-secondary"
-                                                :class="{ active: clear.passphrase }" @click="clear.passphrase = !clear.passphrase">
-                                                {{ $t('admin.connectors.git.form.clear') }}
-                                            </button>
-                                        </div>
-                                        <div class="form-text">{{ $t('admin.connectors.git.form.passphraseHelp') }}</div>
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label d-flex align-items-center gap-2">
-                                            {{ $t('admin.connectors.git.form.webhookSecret') }}
-                                            <span class="badge rounded-pill"
-                                                :class="settings?.has_webhook_secret ? 'text-bg-success' : 'text-bg-secondary'">
-                                                {{ settings?.has_webhook_secret ? $t('admin.connectors.git.form.set') : $t('admin.connectors.git.form.notSet') }}
-                                            </span>
-                                        </label>
-                                        <div class="input-group">
-                                            <input type="password" class="form-control" v-model="credentials.webhook_secret"
-                                                autocomplete="new-password" :disabled="!available || clear.webhook_secret"
-                                                :placeholder="settings?.has_webhook_secret ? $t('admin.connectors.git.form.unchanged') : ''">
-                                            <button v-if="settings?.has_webhook_secret" type="button"
-                                                class="btn btn-outline-secondary" :class="{ active: clear.webhook_secret }"
-                                                @click="clear.webhook_secret = !clear.webhook_secret">
-                                                {{ $t('admin.connectors.git.form.clear') }}
-                                            </button>
-                                        </div>
-                                        <div class="form-text">
-                                            {{ $t('admin.connectors.git.form.webhookHelp') }}
-                                            <code class="admin-connectors-webhook-url" role="button" :title="webhookUrl"
-                                                @click="copyWebhookUrl">{{ webhookUrl }}</code>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label class="form-label">{{ $t('admin.connectors.git.form.author') }}</label>
-                                        <div class="row g-2">
-                                            <div class="col-12 col-md-6">
-                                                <input type="text" class="form-control" v-model="form.author_name"
-                                                    :disabled="!available" :placeholder="$t('admin.connectors.git.form.authorName')">
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <input type="email" class="form-control" v-model="form.author_email"
-                                                    :disabled="!available" :placeholder="$t('admin.connectors.git.form.authorEmail')">
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div v-if="testResult" class="alert mb-0 py-2 px-3 small"
-                                    :class="testResult.reachable ? (testResult.branch_found || testResult.empty ? 'alert-success' : 'alert-warning') : 'alert-danger'">
-                                    <template v-if="!testResult.reachable">
-                                        <i class="bi bi-x-octagon-fill me-1"></i>{{ testResult.error }}
-                                    </template>
-                                    <template v-else-if="testResult.empty">
-                                        <i class="bi bi-check-circle-fill me-1"></i>{{ $t('admin.connectors.git.test.ok') }}
-                                        — {{ $t('admin.connectors.git.test.empty') }}
-                                    </template>
-                                    <template v-else-if="testResult.branch_found">
-                                        <i class="bi bi-check-circle-fill me-1"></i>{{ $t('admin.connectors.git.test.ok') }}
-                                        — {{ $t('admin.connectors.git.test.branchFound', { branch: form.branch || 'main' }) }}
-                                    </template>
-                                    <template v-else>
-                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                                        {{ $t('admin.connectors.git.test.branchMissing', { branch: form.branch || 'main', branches: (testResult.branches || []).join(', ') || '—' }) }}
-                                    </template>
-                                </div>
-
-                                <div class="d-flex flex-wrap align-items-center gap-2 mt-auto">
-                                    <button type="button" class="btn btn-outline-secondary" :disabled="!available || testing || !form.url"
-                                        @click="testConnection">
-                                        <span v-if="testing" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                        <i v-else class="bi bi-wifi me-1"></i>
-                                        {{ $t('admin.connectors.git.actions.test') }}
-                                    </button>
-                                    <button type="button" class="btn btn-primary" :disabled="!available || saving || !dirty"
-                                        @click="saveSettings">
-                                        <span v-if="saving" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                        <i v-else class="bi bi-save me-1"></i>
-                                        {{ $t('admin.connectors.git.actions.save') }}
-                                    </button>
-                                    <span v-if="notice === 'saved'" class="small text-success">
-                                        <i class="bi bi-check2 me-1"></i>{{ $t('admin.connectors.git.saved') }}
-                                    </span>
-                                    <span v-else-if="notice === 'copied'" class="small text-success">
-                                        <i class="bi bi-clipboard-check me-1"></i>{{ $t('admin.connectors.git.copied') }}
-                                    </span>
-                                </div>
-                            </template>
-                        </div>
-                    </article>
-                </div>
-
-                <!-- État -->
-                <div class="col-12 col-xl-5">
-                    <article class="card admin-connectors-panel shadow-sm h-100">
-                        <div class="card-body p-4 d-flex flex-column gap-3">
-                            <h5 class="admin-connectors-panel-title mb-0">{{ $t('admin.connectors.git.status.title') }}</h5>
-
-                            <dl class="admin-connectors-status mb-0">
-                                <dt>{{ $t('admin.connectors.git.status.lastSync') }}</dt>
-                                <dd>{{ formatDate(status?.last_sync_at) || $t('admin.connectors.git.status.never') }}</dd>
-                                <dt>{{ $t('admin.connectors.git.status.lastCommit') }}</dt>
-                                <dd>
-                                    <code v-if="status?.last_commit" :title="status.last_commit">{{ shortCommit(status.last_commit) }}</code>
-                                    <span v-else>—</span>
-                                    <span v-if="status?.last_sync_at" class="text-secondary small ms-2">
-                                        {{ status.last_pushed }} {{ $t('admin.connectors.git.status.pushed') }},
-                                        {{ status.last_pulled }} {{ $t('admin.connectors.git.status.pulled') }}
-                                    </span>
-                                </dd>
-                                <template v-if="status?.last_error">
-                                    <dt class="text-danger">{{ $t('admin.connectors.git.status.lastError') }}</dt>
-                                    <dd class="text-danger">
-                                        {{ status.last_error }}
-                                        <span class="text-secondary small d-block">{{ formatDate(status.last_error_at) }}</span>
-                                    </dd>
-                                </template>
-                            </dl>
-
-                            <div v-if="warnings.length" class="alert alert-warning mb-0 py-2 px-3 small">
-                                <p class="fw-semibold mb-1">{{ $t('admin.connectors.git.status.warnings') }}</p>
-                                <ul class="mb-0 ps-3">
-                                    <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
-                                </ul>
-                            </div>
-
-                            <div class="d-flex flex-wrap gap-2 mt-auto">
-                                <template v-if="!enabled">
-                                    <button type="button" class="btn btn-success" :disabled="!available || enabling || dirty || !form.url"
-                                        :title="dirty ? $t('admin.connectors.git.status.saveFirst') : ''" @click="requestEnable">
-                                        <span v-if="enabling" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                        <i v-else class="bi bi-play-circle-fill me-1"></i>
-                                        {{ $t('admin.connectors.git.actions.enable') }}
-                                    </button>
-                                    <span v-if="dirty" class="small text-secondary align-self-center">
-                                        {{ $t('admin.connectors.git.status.saveFirst') }}
-                                    </span>
-                                </template>
-                                <template v-else>
-                                    <button type="button" class="btn btn-primary" :disabled="syncing || status?.running" @click="syncNow">
-                                        <span v-if="syncing || status?.running" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                        <i v-else class="bi bi-arrow-repeat me-1"></i>
-                                        {{ $t('admin.connectors.git.actions.sync') }}
-                                    </button>
-                                    <button type="button" class="btn btn-outline-danger" :disabled="disabling" @click="disableModal = true">
-                                        <i class="bi bi-stop-circle me-1"></i>
-                                        {{ $t('admin.connectors.git.actions.disable') }}
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-
-                <!-- Conflits -->
-                <div class="col-12">
-                    <article class="card admin-connectors-panel admin-connectors-table-panel shadow-sm">
-                        <div class="card-body p-0 d-flex flex-column">
-                            <div class="admin-connectors-panel-head px-4 py-3 d-flex align-items-center gap-2">
-                                <i class="bi bi-exclamation-triangle-fill" :class="conflicts.length ? 'text-warning' : 'text-secondary'"></i>
-                                <h5 class="admin-connectors-panel-title mb-0">{{ $t('admin.connectors.git.conflicts.title') }}</h5>
-                                <span class="badge rounded-pill ms-1" :class="conflicts.length ? 'text-bg-warning' : 'text-bg-secondary'">
-                                    {{ conflicts.length }}
-                                </span>
-                                <span class="text-secondary small ms-auto d-none d-md-inline">
-                                    {{ $t('admin.connectors.git.conflicts.help') }}
-                                </span>
-                            </div>
-
-                            <p v-if="conflicts.length === 0" class="text-secondary px-4 py-3 mb-0">
-                                {{ $t('admin.connectors.git.conflicts.empty') }}
-                            </p>
-
-                            <div v-else class="admin-connectors-table-wrap">
-                                <table class="table align-middle mb-0 admin-connectors-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">{{ $t('admin.connectors.git.conflicts.entity') }}</th>
-                                            <th scope="col">{{ $t('admin.connectors.git.conflicts.reason') }}</th>
-                                            <th scope="col" class="text-end">{{ $t('admin.users.actions') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr v-for="conflict in conflicts" :key="`${conflict.kind}-${conflict.id}`">
-                                            <td>
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <i :class="kindIcon(conflict.kind)"></i>
-                                                    <span class="text-secondary small">{{ $t(`admin.connectors.git.kinds.${conflict.kind}`) }}</span>
-                                                    <RouterLink v-if="!conflict.local_deleted" :to="editRoute(conflict)" class="fw-semibold text-decoration-none">
-                                                        {{ conflict.name }}
-                                                    </RouterLink>
-                                                    <span v-else class="fw-semibold">{{ conflict.name }}</span>
-                                                    <span class="badge rounded-pill bg-light text-dark border font-monospace">#{{ conflict.id }}</span>
-                                                </div>
-                                            </td>
-                                            <td class="text-secondary">{{ conflict.reason }}</td>
-                                            <td class="text-end">
-                                                <div class="btn-group btn-group-sm">
-                                                    <button type="button" class="btn btn-outline-secondary" @click="openConflict(conflict)">
-                                                        <i class="bi bi-arrow-left-right me-1"></i>{{ $t('admin.connectors.git.actions.compare') }}
-                                                    </button>
-                                                    <button type="button" class="btn btn-outline-primary" :disabled="Boolean(resolving)"
-                                                        @click="resolve(conflict, 'local')">
-                                                        <span v-if="isResolving(conflict, 'local')" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                                        <i v-else class="bi bi-hdd-fill me-1"></i>{{ $t('admin.connectors.git.actions.keepLocal') }}
-                                                    </button>
-                                                    <button type="button" class="btn btn-outline-warning" :disabled="Boolean(resolving)"
-                                                        @click="resolve(conflict, 'remote')">
-                                                        <span v-if="isResolving(conflict, 'remote')" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                                        <i v-else class="bi bi-git me-1"></i>{{ $t('admin.connectors.git.actions.keepRemote') }}
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </article>
-                </div>
-            </div>
+        <div v-if="!available" class="adm-banner is-warning">
+            <i class="bi bi-key-fill" aria-hidden="true"></i>
+            <span>{{ $t('admin.connectors.unavailable') }}</span>
         </div>
 
-        <!-- Modale : direction du premier alignement -->
-        <div v-if="enableModal" class="modal fade show d-block admin-connectors-modal" tabindex="-1" role="dialog" aria-modal="true"
-            @click.self="enableModal = null">
-            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-                <div class="modal-content shadow-lg border-0">
-                    <div class="modal-header border-0 bg-body-tertiary">
-                        <h5 class="modal-title d-flex align-items-center gap-2">
-                            <i class="bi bi-signpost-split-fill"></i>
-                            <span>{{ $t('admin.connectors.git.enableModal.title') }}</span>
-                        </h5>
-                        <button type="button" class="btn-close" aria-label="Close" @click="enableModal = null"></button>
-                    </div>
-                    <div class="modal-body d-flex flex-column gap-3">
-                        <p class="mb-0">{{ $t('admin.connectors.git.enableModal.intro') }}</p>
-                        <div class="list-group admin-connectors-choices">
-                            <label v-for="choice in ['merge', 'local', 'remote']" :key="choice"
-                                class="list-group-item list-group-item-action d-flex gap-3 align-items-start"
-                                :class="{ active: enableModal.direction === choice }">
-                                <input class="form-check-input mt-1 flex-shrink-0" type="radio" :value="choice" v-model="enableModal.direction">
-                                <span>
-                                    <span class="fw-semibold d-block">{{ $t(`admin.connectors.git.enableModal.${choice}`) }}</span>
-                                    <span class="small">{{ $t(`admin.connectors.git.enableModal.${choice}Help`) }}</span>
-                                </span>
+        <div v-if="error" class="adm-banner is-danger" role="alert">
+            <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+            <span>{{ error }}</span>
+            <button type="button" class="btn-close" :aria-label="$t('global.close')" @click="error = ''"></button>
+        </div>
+
+        <!-- Les conflits demandent une décision : ils passent avant le reste. -->
+        <AdminCard v-if="conflicts.length" :title="$t('admin.connectors.git.conflicts.title')"
+            :hint="$t('admin.connectors.git.conflicts.help')" flush :style="{ '--adm-c': TONES.warn }">
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ $t('admin.connectors.git.conflicts.entity') }}</th>
+                            <th scope="col">{{ $t('admin.connectors.git.conflicts.reason') }}</th>
+                            <th scope="col" class="is-end">{{ $t('admin.users.actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="conflict in conflicts" :key="`${conflict.kind}-${conflict.id}`">
+                            <td>
+                                <div class="adm-identity">
+                                    <span class="adm-avatar is-square"
+                                        :style="{ '--adm-h': KIND_HUES[conflict.kind] ?? 215 }" aria-hidden="true">
+                                        <i :class="kindIcon(conflict.kind)"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <RouterLink v-if="!conflict.local_deleted" :to="editRoute(conflict)"
+                                            class="adm-identity-name adm-link">{{ conflict.name }}</RouterLink>
+                                        <span v-else class="adm-identity-name">{{ conflict.name }}</span>
+                                        <span class="adm-identity-meta">
+                                            {{ $t(`admin.connectors.git.kinds.${conflict.kind}`) }} · ID {{ conflict.id }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ conflict.reason }}</td>
+                            <td class="is-end">
+                                <div class="adm-row-actions">
+                                    <button type="button" class="adm-btn is-plain" @click="openConflict(conflict)">
+                                        <i class="bi bi-arrow-left-right"></i>{{ $t('admin.connectors.git.actions.compare') }}
+                                    </button>
+                                    <button type="button" class="adm-btn is-soft" :style="{ '--adm-c': TONES.info }"
+                                        :disabled="Boolean(resolving)" @click="resolve(conflict, 'local')">
+                                        <span v-if="isResolving(conflict, 'local')" class="spinner-border" role="status"></span>
+                                        <i v-else class="bi bi-hdd-fill"></i>{{ $t('admin.connectors.git.actions.keepLocal') }}
+                                    </button>
+                                    <button type="button" class="adm-btn is-soft" :disabled="Boolean(resolving)"
+                                        @click="resolve(conflict, 'remote')">
+                                        <span v-if="isResolving(conflict, 'remote')" class="spinner-border" role="status"></span>
+                                        <i v-else class="bi bi-git"></i>{{ $t('admin.connectors.git.actions.keepRemote') }}
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </AdminCard>
+
+        <div class="adm-grid is-wide-left">
+            <!-- Configuration -->
+            <AdminCard :title="$t('admin.connectors.git.title')" :hint="$t('admin.connectors.git.description')">
+                <div v-if="loading" class="adm-skeleton" aria-hidden="true"></div>
+
+                <form v-else class="adm-form" @submit.prevent>
+                    <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.repo') }}</p>
+                    <div class="adm-field">
+                        <span class="adm-label">{{ $t('admin.connectors.git.form.provider') }}</span>
+                        <div class="adm-options">
+                            <label v-for="provider in PROVIDERS" :key="provider.id" class="adm-option"
+                                :class="{ 'is-active': form.provider === provider.id }">
+                                <input type="radio" name="GitProvider" :value="provider.id" v-model="form.provider"
+                                    :disabled="!available">
+                                <i :class="provider.icon" aria-hidden="true"></i>
+                                <strong>{{ provider.label }}</strong>
                             </label>
                         </div>
                     </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary" @click="enableModal = null">
-                            {{ $t('admin.connectors.git.actions.cancel') }}
-                        </button>
-                        <button type="button" class="btn btn-success" :disabled="enabling" @click="confirmEnable">
-                            <span v-if="enabling" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            <i v-else class="bi bi-play-circle-fill me-1"></i>
-                            {{ $t('admin.connectors.git.actions.enable') }}
-                        </button>
+                    <div class="adm-field">
+                        <label class="adm-label" for="GitUrl">{{ $t('admin.connectors.git.form.url') }}</label>
+                        <input id="GitUrl" type="url" class="adm-input" v-model="form.url" :disabled="!available"
+                            :placeholder="$t('admin.connectors.git.form.urlPlaceholder')">
                     </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modale : désactivation -->
-        <div v-if="disableModal" class="modal fade show d-block admin-connectors-modal" tabindex="-1" role="dialog" aria-modal="true"
-            @click.self="disableModal = false">
-            <div class="modal-dialog modal-dialog-centered" role="document">
-                <div class="modal-content shadow-lg border-0">
-                    <div class="modal-header border-0 bg-body-tertiary">
-                        <h5 class="modal-title d-flex align-items-center gap-2">
-                            <i class="bi bi-stop-circle text-danger"></i>
-                            <span>{{ $t('admin.connectors.git.disableModal.title') }}</span>
-                        </h5>
-                        <button type="button" class="btn-close" aria-label="Close" @click="disableModal = false"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p class="mb-0">{{ $t('admin.connectors.git.disableModal.body') }}</p>
-                    </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary" @click="disableModal = false">
-                            {{ $t('admin.connectors.git.actions.cancel') }}
-                        </button>
-                        <button type="button" class="btn btn-danger" :disabled="disabling" @click="disable">
-                            <span v-if="disabling" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            {{ $t('admin.connectors.git.actions.disable') }}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modale : comparaison d'un conflit -->
-        <div v-if="conflictModal" class="modal fade show d-block admin-connectors-modal" tabindex="-1" role="dialog" aria-modal="true"
-            @click.self="conflictModal = null">
-            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl" role="document">
-                <div class="modal-content shadow-lg border-0">
-                    <div class="modal-header border-0 bg-body-tertiary">
-                        <h5 class="modal-title d-flex align-items-center gap-2 flex-wrap">
-                            <i :class="kindIcon(conflictModal.conflict.kind)"></i>
-                            <span>{{ conflictModal.conflict.name }}</span>
-                            <span class="badge rounded-pill bg-light text-dark border font-monospace">#{{ conflictModal.conflict.id }}</span>
-                            <span class="small text-secondary fw-normal">{{ conflictModal.conflict.reason }}</span>
-                        </h5>
-                        <button type="button" class="btn-close" aria-label="Close" @click="conflictModal = null"></button>
-                    </div>
-                    <div class="modal-body d-flex flex-column gap-3">
-                        <div v-for="name in fileNames(conflictModal)" :key="name" class="admin-connectors-diff">
-                            <div class="admin-connectors-diff-name font-monospace small">{{ name }}</div>
-                            <div class="row g-2">
-                                <div class="col-12 col-lg-6">
-                                    <div class="admin-connectors-diff-label"><i class="bi bi-hdd-fill me-1"></i>{{ $t('admin.connectors.git.conflicts.localVersion') }}</div>
-                                    <pre v-if="conflictModal.local?.[name] !== undefined" class="admin-connectors-diff-body">{{ conflictModal.local[name] }}</pre>
-                                    <p v-else class="text-secondary small fst-italic mb-0">{{ $t('admin.connectors.git.conflicts.deleted') }}</p>
-                                </div>
-                                <div class="col-12 col-lg-6">
-                                    <div class="admin-connectors-diff-label"><i class="bi bi-git me-1"></i>{{ $t('admin.connectors.git.conflicts.remoteVersion') }}</div>
-                                    <pre v-if="conflictModal.remote?.[name] !== undefined" class="admin-connectors-diff-body">{{ conflictModal.remote[name] }}</pre>
-                                    <p v-else class="text-secondary small fst-italic mb-0">{{ $t('admin.connectors.git.conflicts.deleted') }}</p>
-                                </div>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <label class="adm-label" for="GitBranch">{{ $t('admin.connectors.git.form.branch') }}</label>
+                            <input id="GitBranch" type="text" class="adm-input" v-model="form.branch"
+                                :disabled="!available" placeholder="main">
+                        </div>
+                        <div class="adm-field">
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitDirectory">{{ $t('admin.connectors.git.form.directory') }}</label>
+                                <AdminTip :text="$t('admin.connectors.git.form.directoryHelp')" />
                             </div>
+                            <input id="GitDirectory" type="text" class="adm-input" v-model="form.directory"
+                                :disabled="!available" placeholder="datalchemist">
                         </div>
                     </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary me-auto" @click="conflictModal = null">
-                            {{ $t('admin.connectors.git.actions.close') }}
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.auth') }}</p>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitUsername">{{ $t('admin.connectors.git.form.username') }}</label>
+                                <AdminTip :text="$t('admin.connectors.git.form.usernameHelp')" />
+                            </div>
+                            <input id="GitUsername" type="text" class="adm-input" v-model="form.username"
+                                :disabled="!available" placeholder="git" autocomplete="off">
+                        </div>
+                        <AdminSecret id="GitToken" :label="$t('admin.connectors.git.form.token')"
+                            v-model="credentials.token" v-model:clear="clear.token"
+                            :is-set="Boolean(settings?.has_token)" :disabled="!available" />
+                    </div>
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.sync') }}</p>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <label class="adm-label" for="GitPoll">{{ $t('admin.connectors.git.form.pollInterval') }}</label>
+                            <input id="GitPoll" type="number" min="10" step="10" class="adm-input"
+                                v-model="form.poll_interval" :disabled="!available">
+                        </div>
+                        <AdminSecret id="GitWebhookSecret" :label="$t('admin.connectors.git.form.webhookSecret')"
+                            v-model="credentials.webhook_secret" v-model:clear="clear.webhook_secret"
+                            :is-set="Boolean(settings?.has_webhook_secret)" :disabled="!available"
+                            :help="$t('admin.connectors.git.form.webhookHelp')" />
+                    </div>
+                    <div class="adm-input-group">
+                        <input type="text" class="adm-input adm-mono" :value="webhookUrl" readonly
+                            :aria-label="$t('admin.connectors.git.form.webhookSecret')">
+                        <button type="button" class="adm-btn is-plain" @click="copyWebhookUrl">
+                            <i :class="notice === 'copied' ? 'bi bi-clipboard-check' : 'bi bi-clipboard'"></i>
+                            {{ notice === 'copied' ? $t('global.copied') : $t('global.copy') }}
                         </button>
-                        <button type="button" class="btn btn-primary" :disabled="Boolean(resolving)"
-                            @click="resolve(conflictModal.conflict, 'local')">
-                            <span v-if="isResolving(conflictModal.conflict, 'local')" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            <i v-else class="bi bi-hdd-fill me-1"></i>{{ $t('admin.connectors.git.actions.keepLocal') }}
+                    </div>
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.secrets') }}</p>
+                    <AdminSecret id="GitPassphrase" :label="$t('admin.connectors.git.form.passphrase')"
+                        v-model="credentials.passphrase" v-model:clear="clear.passphrase"
+                        :is-set="Boolean(settings?.has_passphrase)" :disabled="!available"
+                        :help="$t('admin.connectors.git.form.passphraseHelp')" />
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.git.form.author') }}</p>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <label class="adm-label" for="GitAuthorName">{{ $t('admin.connectors.git.form.authorName') }}</label>
+                            <input id="GitAuthorName" type="text" class="adm-input" v-model="form.author_name"
+                                :disabled="!available">
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label" for="GitAuthorEmail">{{ $t('admin.connectors.git.form.authorEmail') }}</label>
+                            <input id="GitAuthorEmail" type="email" class="adm-input" v-model="form.author_email"
+                                :disabled="!available">
+                        </div>
+                    </div>
+
+                    <p v-if="testResult" class="adm-note"
+                        :style="{ '--adm-c': testResult.reachable ? (testResult.branch_found || testResult.empty ? TONES.ok : TONES.warn) : TONES.danger }">
+                        <template v-if="!testResult.reachable">
+                            <i class="bi bi-x-octagon-fill" aria-hidden="true"></i><span>{{ testResult.error }}</span>
+                        </template>
+                        <template v-else-if="testResult.empty">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                            <span>{{ $t('admin.connectors.git.test.ok') }} — {{ $t('admin.connectors.git.test.empty') }}</span>
+                        </template>
+                        <template v-else-if="testResult.branch_found">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                            <span>{{ $t('admin.connectors.git.test.ok') }} —
+                                {{ $t('admin.connectors.git.test.branchFound', { branch: form.branch || 'main' }) }}</span>
+                        </template>
+                        <template v-else>
+                            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                            <span>{{ $t('admin.connectors.git.test.branchMissing', { branch: form.branch || 'main', branches: (testResult.branches || []).join(', ') || '—' }) }}</span>
+                        </template>
+                    </p>
+                </form>
+
+                <template v-if="!loading" #foot>
+                    <span v-if="notice === 'saved'" class="adm-inline-status">
+                        <i class="bi bi-check2"></i>{{ $t('admin.connectors.git.saved') }}
+                    </span>
+                    <button type="button" class="adm-btn is-plain" :disabled="!available || testing || !form.url"
+                        @click="testConnection">
+                        <span v-if="testing" class="spinner-border" role="status"></span>
+                        <i v-else class="bi bi-wifi"></i>{{ $t('admin.connectors.git.actions.test') }}
+                    </button>
+                    <button type="button" class="adm-btn is-primary" :disabled="!available || saving || !dirty"
+                        @click="saveSettings">
+                        <span v-if="saving" class="spinner-border" role="status"></span>
+                        <i v-else class="bi bi-check-lg"></i>{{ $t('admin.connectors.git.actions.save') }}
+                    </button>
+                </template>
+            </AdminCard>
+
+            <!-- État -->
+            <AdminCard :title="$t('admin.connectors.git.status.title')">
+                <div class="adm-form">
+                    <dl class="adm-facts">
+                        <div class="adm-fact">
+                            <dt>{{ $t('admin.connectors.git.status.lastSync') }}</dt>
+                            <dd>{{ formatDate(status?.last_sync_at) || $t('admin.connectors.git.status.never') }}</dd>
+                        </div>
+                        <div class="adm-fact">
+                            <dt>{{ $t('admin.connectors.git.status.lastCommit') }}</dt>
+                            <dd>
+                                <code v-if="status?.last_commit" :title="status.last_commit">{{ shortCommit(status.last_commit) }}</code>
+                                <span v-else>—</span>
+                                <small v-if="status?.last_sync_at">
+                                    {{ status.last_pushed }} {{ $t('admin.connectors.git.status.pushed') }},
+                                    {{ status.last_pulled }} {{ $t('admin.connectors.git.status.pulled') }}
+                                </small>
+                            </dd>
+                        </div>
+                        <div class="adm-fact">
+                            <dt>{{ $t('admin.connectors.git.conflicts.title') }}</dt>
+                            <dd>{{ conflicts.length || $t('admin.connectors.git.conflicts.empty') }}</dd>
+                        </div>
+                        <div v-if="status?.last_error" class="adm-fact is-danger">
+                            <dt>{{ $t('admin.connectors.git.status.lastError') }}</dt>
+                            <dd>
+                                {{ status.last_error }}
+                                <small>{{ formatDate(status.last_error_at) }}</small>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <div v-if="warnings.length" class="adm-note" :style="{ '--adm-c': TONES.warn }">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <div>
+                            <strong>{{ $t('admin.connectors.git.status.warnings') }}</strong>
+                            <ul class="mb-0 ps-3">
+                                <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <p v-if="!enabled && dirty" class="adm-help">{{ $t('admin.connectors.git.status.saveFirst') }}</p>
+                </div>
+
+                <template #foot>
+                    <button v-if="!enabled" type="button" class="adm-btn is-primary" :style="{ '--adm-c': TONES.ok }"
+                        :disabled="!available || enabling || dirty || !form.url" @click="requestEnable">
+                        <span v-if="enabling" class="spinner-border" role="status"></span>
+                        <i v-else class="bi bi-play-circle-fill"></i>{{ $t('admin.connectors.git.actions.enable') }}
+                    </button>
+                    <template v-else>
+                        <button type="button" class="adm-btn is-plain" :disabled="disabling" @click="disableModal = true">
+                            <i class="bi bi-stop-circle"></i>{{ $t('admin.connectors.git.actions.disable') }}
                         </button>
-                        <button type="button" class="btn btn-warning" :disabled="Boolean(resolving)"
-                            @click="resolve(conflictModal.conflict, 'remote')">
-                            <span v-if="isResolving(conflictModal.conflict, 'remote')" class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            <i v-else class="bi bi-git me-1"></i>{{ $t('admin.connectors.git.actions.keepRemote') }}
+                        <button type="button" class="adm-btn is-primary" :disabled="syncing || status?.running"
+                            @click="syncNow">
+                            <span v-if="syncing || status?.running" class="spinner-border" role="status"></span>
+                            <i v-else class="bi bi-arrow-repeat"></i>{{ $t('admin.connectors.git.actions.sync') }}
                         </button>
+                    </template>
+                </template>
+            </AdminCard>
+        </div>
+
+        <!-- Direction du premier alignement -->
+        <AdminDialog v-if="enableModal" :title="$t('admin.connectors.git.enableModal.title')"
+            icon="bi bi-signpost-split-fill" size="lg" @close="enableModal = null">
+            <p class="mb-0">{{ $t('admin.connectors.git.enableModal.intro') }}</p>
+            <div class="adm-options" style="grid-template-columns: minmax(0, 1fr)">
+                <label v-for="choice in ['merge', 'local', 'remote']" :key="choice" class="adm-option"
+                    :class="{ 'is-active': enableModal.direction === choice }">
+                    <input type="radio" name="GitDirection" :value="choice" v-model="enableModal.direction">
+                    <i :class="DIRECTION_ICONS[choice]" aria-hidden="true"></i>
+                    <span>
+                        <strong>{{ $t(`admin.connectors.git.enableModal.${choice}`) }}</strong>
+                        <small>{{ $t(`admin.connectors.git.enableModal.${choice}Help`) }}</small>
+                    </span>
+                </label>
+            </div>
+            <template #footer>
+                <button type="button" class="adm-btn is-plain" @click="enableModal = null">
+                    {{ $t('admin.connectors.git.actions.cancel') }}
+                </button>
+                <button type="button" class="adm-btn is-primary" :style="{ '--adm-c': TONES.ok }" :disabled="enabling"
+                    @click="confirmEnable">
+                    <span v-if="enabling" class="spinner-border" role="status"></span>
+                    <i v-else class="bi bi-play-circle-fill"></i>{{ $t('admin.connectors.git.actions.enable') }}
+                </button>
+            </template>
+        </AdminDialog>
+
+        <!-- Désactivation -->
+        <AdminDialog v-if="disableModal" :title="$t('admin.connectors.git.disableModal.title')" icon="bi bi-stop-circle"
+            danger @close="disableModal = false">
+            <p class="mb-0">{{ $t('admin.connectors.git.disableModal.body') }}</p>
+            <template #footer>
+                <button type="button" class="adm-btn is-plain" @click="disableModal = false">
+                    {{ $t('admin.connectors.git.actions.cancel') }}
+                </button>
+                <button type="button" class="adm-btn is-danger" :disabled="disabling" @click="disable">
+                    <span v-if="disabling" class="spinner-border" role="status"></span>
+                    {{ $t('admin.connectors.git.actions.disable') }}
+                </button>
+            </template>
+        </AdminDialog>
+
+        <!-- Comparaison d'un conflit -->
+        <AdminDialog v-if="conflictModal" :title="conflictModal.conflict.name" :subtitle="conflictSubtitle"
+            icon="bi bi-arrow-left-right" :color="TONES.warn" size="xl" @close="conflictModal = null">
+            <div v-for="name in fileNames(conflictModal)" :key="name" class="adm-diff">
+                <div class="adm-diff-name">{{ name }}</div>
+                <div class="adm-diff-sides">
+                    <div>
+                        <div class="adm-diff-label">
+                            <i class="bi bi-hdd-fill" aria-hidden="true"></i>{{ $t('admin.connectors.git.conflicts.localVersion') }}
+                        </div>
+                        <pre v-if="conflictModal.local?.[name] !== undefined" class="adm-diff-body">{{ conflictModal.local[name] }}</pre>
+                        <p v-else class="adm-none mb-0">{{ $t('admin.connectors.git.conflicts.deleted') }}</p>
+                    </div>
+                    <div>
+                        <div class="adm-diff-label">
+                            <i class="bi bi-git" aria-hidden="true"></i>{{ $t('admin.connectors.git.conflicts.remoteVersion') }}
+                        </div>
+                        <pre v-if="conflictModal.remote?.[name] !== undefined" class="adm-diff-body">{{ conflictModal.remote[name] }}</pre>
+                        <p v-else class="adm-none mb-0">{{ $t('admin.connectors.git.conflicts.deleted') }}</p>
                     </div>
                 </div>
             </div>
+            <template #footer>
+                <button type="button" class="adm-btn is-plain me-auto" @click="conflictModal = null">
+                    {{ $t('admin.connectors.git.actions.close') }}
+                </button>
+                <button type="button" class="adm-btn is-soft" :style="{ '--adm-c': TONES.info }"
+                    :disabled="Boolean(resolving)" @click="resolve(conflictModal.conflict, 'local')">
+                    <span v-if="isResolving(conflictModal.conflict, 'local')" class="spinner-border" role="status"></span>
+                    <i v-else class="bi bi-hdd-fill"></i>{{ $t('admin.connectors.git.actions.keepLocal') }}
+                </button>
+                <button type="button" class="adm-btn is-primary" :disabled="Boolean(resolving)"
+                    @click="resolve(conflictModal.conflict, 'remote')">
+                    <span v-if="isResolving(conflictModal.conflict, 'remote')" class="spinner-border" role="status"></span>
+                    <i v-else class="bi bi-git"></i>{{ $t('admin.connectors.git.actions.keepRemote') }}
+                </button>
+            </template>
+        </AdminDialog>
+    </AdminPage>
+
+    <!-- Liste des connecteurs -->
+    <AdminPage v-else :title="$t('admin.connectors.header')" :subtitle="$t('admin.connectors.subtitle')"
+        :icon="section.icon" :color="section.color">
+        <template #side>
+            <div class="adm-stat">
+                <span class="adm-stat-value">{{ activeCount }}/{{ CONNECTORS.length }}</span>
+                <span class="adm-stat-label">{{ $t('admin.connectors.list.active') }}</span>
+            </div>
+        </template>
+
+        <div v-if="!available" class="adm-banner is-warning">
+            <i class="bi bi-key-fill" aria-hidden="true"></i>
+            <span>{{ $t('admin.connectors.unavailable') }}</span>
         </div>
 
-        <div v-if="enableModal || disableModal || conflictModal" class="modal-backdrop fade show" style="z-index: 1040;"></div>
-    </section>
+        <div v-if="error" class="adm-banner is-danger" role="alert">
+            <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+            <span>{{ error }}</span>
+            <button type="button" class="btn-close" :aria-label="$t('global.close')" @click="error = ''"></button>
+        </div>
+
+        <div class="adm-tiles">
+            <button v-for="connector in CONNECTORS" :key="connector.id" type="button" class="adm-tile"
+                :style="{ '--adm-c': CONNECTOR_COLORS[connector.id] }" @click="openConnector(connector.id)">
+                <span class="adm-tile-top">
+                    <span class="adm-tile-icon"><i :class="connector.icon" aria-hidden="true"></i></span>
+                    <span class="adm-pill" :style="{ '--adm-c': chips[connector.id].color }">
+                        <i :class="chips[connector.id].icon" aria-hidden="true"></i>
+                        {{ $t(chips[connector.id].labelKey, chips[connector.id].params) }}
+                    </span>
+                </span>
+                <span>
+                    <span class="adm-tile-title d-block">{{ $t(connector.titleKey) }}</span>
+                    <span class="adm-tile-text d-block">{{ $t(connector.descriptionKey) }}</span>
+                </span>
+                <span class="adm-tile-foot">
+                    <span class="adm-tile-target" :title="targets[connector.id]">
+                        <template v-if="targets[connector.id]">
+                            <i class="bi bi-link-45deg" aria-hidden="true"></i>{{ targets[connector.id] }}
+                        </template>
+                        <template v-else>{{ $t('admin.connectors.list.notConfigured') }}</template>
+                    </span>
+                    <span class="adm-tile-open">
+                        {{ $t('admin.connectors.list.open') }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </span>
+                </span>
+            </button>
+        </div>
+    </AdminPage>
 </template>

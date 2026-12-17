@@ -6,7 +6,9 @@ const props = defineProps({
   variableNames: { type: Array, default: () => [] },
   title: { type: String, default: '' },
   help: { type: String, default: '' },
-  inputIdPrefix: { type: String, default: 'get-variable' }
+  inputIdPrefix: { type: String, default: 'get-variable' },
+  // Sans cadre ni titre : la carte qui l'accueille les fournit.
+  bare: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(['update:modelValue', 'submit']);
@@ -22,8 +24,9 @@ function updateValue(name, value) {
 </script>
 
 <template>
-  <div v-if="normalizedNames.length" class="get-variables-config border rounded-3 bg-body-tertiary p-2">
-    <div class="d-flex align-items-start gap-2 mb-2">
+  <div v-if="normalizedNames.length" class="get-variables-config"
+    :class="{ 'border rounded-3 bg-body-tertiary p-2': !bare }">
+    <div v-if="!bare" class="d-flex align-items-start gap-2 mb-2">
       <i class="bi bi-braces text-primary mt-1" aria-hidden="true"></i>
       <div class="min-w-0">
         <div class="fw-semibold small">{{ title || $t('getVariables.title') }}</div>

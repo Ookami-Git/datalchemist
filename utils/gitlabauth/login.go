@@ -59,9 +59,9 @@ func (s *Service) RedirectURL(derived string) string {
 
 // Authenticate traite le retour de GitLab : échange du code, lecture de
 // l'identité et des groupes, appariement avec les groupes locaux, puis mise à
-// jour du compte. Un compte est créé si l'utilisateur est inconnu, mais
-// seulement s'il appartient à au moins un groupe GitLab lié : le mapping fait
-// office de liste d'autorisation. Aucun groupe local n'est jamais créé.
+// jour du compte. Avec la création automatique, un compte est créé si
+// l'utilisateur est inconnu, mais seulement s'il appartient à au moins un
+// groupe GitLab lié : le mapping fait office de liste d'autorisation. Aucun groupe local n'est jamais créé.
 func (s *Service) Authenticate(ctx context.Context, code, verifier, derivedRedirect string) (models.Users, error) {
 	s.mu.Lock()
 	enabled, cfg, creds := s.enabled, s.cfg, s.creds
@@ -103,6 +103,11 @@ func (s *Service) Authenticate(ctx context.Context, code, verifier, derivedRedir
 
 	user, err := database.UserGet(identity.Username)
 	if err != nil {
+		if !cfg.AutoCreate {
+			err := fmt.Errorf("%w (%s)", ErrNoAccount, identity.Username)
+			s.setError(err)
+			return models.Users{}, err
+		}
 		user = models.Users{Name: identity.Username, Type: UserType}
 		user.ID = database.UserAdd(user)
 		if user.ID == 0 {

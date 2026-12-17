@@ -180,7 +180,8 @@ func GetSourceContent(daSource map[string]interface{}) (interface{}, error) {
 		if dbtype == "sqlite" {
 			dbtype = "sqlite3"
 		}
-		return SQLToObject(path, query, dbtype)
+		args, _ := daSource[sqlArgsKey].([]interface{})
+		return SQLToObject(path, query, dbtype, args...)
 	}
 
 	return nil, nil
@@ -212,7 +213,7 @@ func SearchInMap(daMap map[string]interface{}, path string) interface{} {
 }
 
 func Render(template string, data *map[string]interface{}) string {
-	gonja.DefaultEnvironment.Filters.Register("secret", secretFilter)
+	registerFilters()
 
 	tpl, err := gonja.FromString(template)
 	if err != nil {
@@ -473,7 +474,8 @@ func XmlToObject(xmlData string) (interface{}, error) {
 	return data, nil
 }
 
-func SQLToObject(connectionString string, query string, dbtype string) ([]map[string]interface{}, error) {
+// args sont les valeurs liées aux marqueurs de la requête (filtre `param`).
+func SQLToObject(connectionString string, query string, dbtype string, args ...interface{}) ([]map[string]interface{}, error) {
 	// Le passage par database/sql plutôt que par gorm est ce qui rend l'appel
 	// interruptible : gorm.Open joint la base pour en interroger la version, et
 	// cette connexion échappe à tout contexte — un serveur qui accepte la
@@ -506,7 +508,7 @@ func SQLToObject(connectionString string, query string, dbtype string) ([]map[st
 		defer cancel()
 	}
 
-	rows, err := sqlDB.QueryContext(ctx, query)
+	rows, err := sqlDB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("sql: query: %w", err)
 	}

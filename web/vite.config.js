@@ -18,15 +18,6 @@ export default defineConfig({
   optimizeDeps: {
     include: ["dagre", "mermaid"]
   },
-  build: {
-      rollupOptions: {
-          output: {
-              manualChunks: {
-                  mermaid: ["mermaid"]
-              }
-          }
-      }
-  },
   css: {
     preprocessorOptions: {
        scss: {
@@ -35,6 +26,7 @@ export default defineConfig({
            'mixed-decls',
            'color-functions',
            'global-builtin',
+           'if-function',
          ],
        },
     },

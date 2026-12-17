@@ -7,7 +7,6 @@
     "password": "Mot de passe",
     "yes": "Oui",
     "no": "Non",
-    "groups": "Groupes",
     "add": "Ajouter",
     "remove": "Supprimer",
     "copy": "Copier",
@@ -15,18 +14,10 @@
     "duplicate": "Dupliquer",
     "edit": "Modifier",
     "preview": "Aperçu",
-    "preview_saved_hint": "Aperçu de la version sauvegardée",
     "no_headers_hint": "Aucun en-tête configuré",
-    "error": {
-      "unknown": "Erreur inconnue",
-      "fetch_sources": "Erreur lors de la récupération des sources",
-      "fetch_items": "Erreur lors de la récupération des objets",
-      "fetch_views": "Erreur lors de la récupération des vues",
-      "fetch_secrets": "Erreur lors de la récupération des secrets"
-    }
+    "save_and_preview": "Enregistrer et prévisualiser"
   },
   "auth": {
-    "message": "Veuillez saisir votre identifiant et mot de passe",
     "button": "Connexion",
     "or": "ou",
     "gitlab": "Se connecter avec GitLab"
@@ -56,15 +47,14 @@
     "parameters": "Paramètres",
     "security": "Sécurité",
     "language": "Langue",
-    "languageEnglish": "Anglais",
-    "languageFrench": "Français",
     "theme": "Thème",
     "defaultPreview": "Thème système",
     "savesuccess": "Profil sauvegardé avec succès",
     "save": "Sauvegarder les modifications",
     "admin": "Administrateur",
     "saveerror": "Échec de l'enregistrement",
-    "defaultLanguage": "Par défaut"
+    "defaultLanguage": "Par défaut",
+    "groups": "Groupes"
   },
   "admin": {
     "header": "Paramètres",
@@ -73,35 +63,36 @@
       "pending": "Modifications en attente",
       "synced": "Tout est sauvegardé",
       "name": "Nom",
-      "theme": "Thème",
       "lang": "Langue",
       "bg": "Arrière plan",
       "dark": "Sombre",
       "light": "Clair",
-      "defaultview": "Accueil"
+      "defaultview": "Accueil",
+      "colorStart": "Début",
+      "colorEnd": "Fin",
+      "subtitle": "Nom, page d'accueil, langue et arrière-plan de l'instance",
+      "identity": "Instance",
+      "identityHint": "Nom, accueil et langue par défaut",
+      "nameHelp": "Affiché dans la barre latérale.",
+      "defaultviewHelp": "Vue ouverte à l'arrivée sur l'application.",
+      "langHelp": "Langue par défaut de l'interface.",
+      "bgHelp": "Dégradé affiché derrière l'application, pour chaque thème"
     },
     "navbar": {
       "header": "Barre de navigation",
       "subtitle": "Configurez la structure du menu et ses liens",
       "status": {
         "valid": "Le menu est prêt à être enregistré",
-        "invalid": "Le menu contient des erreurs"
+        "saved": "Menu enregistré",
+        "incomplete": "{count} entrée(s) incomplète(s)",
+        "incompleteEntry": "Libellé ou destination manquant",
+        "entries": "Entrées"
       },
       "editor": {
-        "title": "Éditeur de navigation",
-        "help": "Ajoutez, organisez et configurez les éléments du menu, puis enregistrez vos modifications."
-      },
-      "guide": {
-        "title": "Référence rapide",
-        "resources": "Liens utiles",
-        "example": "Exemple",
-        "visualHelp": "Les changements sont enregistrés au format compatible avec votre menu existant. Ajoutez un sous-menu pour regrouper des liens sur un seul niveau."
+        "title": "Éditeur de navigation"
       },
       "empty": "Votre barre de navigation ne contient encore aucun élément.",
       "untitled": "Élément sans titre",
-      "item": {
-        "divider": "Séparateur"
-      },
       "types": {
         "link": "Lien",
         "submenu": "Sous-menu",
@@ -113,10 +104,6 @@
         "chooseView": "Choisir une vue…",
         "custom": "Autre chemin interne"
       },
-      "preview": {
-        "title": "Aperçu en direct",
-        "help": "Reflète immédiatement les modifications non enregistrées."
-      },
       "fields": {
         "name": "Libellé",
         "namePlaceholder": "Ex. Tableau de bord",
@@ -127,52 +114,36 @@
         "view": "Vue interne",
         "externalUrl": "Adresse externe",
         "icon": "Icône",
-        "divider": "Séparateur",
         "external": "Lien externe",
-        "newtab": "Ouvrir dans un nouvel onglet"
-      },
-      "submenu": {
-        "title": "Sous-menu"
+        "newtab": "Ouvrir dans un nouvel onglet",
+        "iconHelp": "Cliquez sur une icône pour la choisir. Une classe CSS peut aussi être saisie directement. Catalogues en ligne :"
       },
       "actions": {
         "add": "Ajouter un élément",
         "addFirst": "Ajouter le premier élément",
         "dropAtEnd": "Déposer ici pour ajouter à la fin",
-        "addSubmenu": "Ajouter un sous-menu",
-        "removeSubmenu": "Retirer le sous-menu",
         "addSubitem": "Ajouter un lien",
-        "makeLink": "Transformer en lien",
         "order": "Réorganiser l'élément"
       },
       "resources": {
         "bootstrapIcons": "Bootstrap Icons",
         "fontAwesome": "Font Awesome"
       },
-      "rules": {
-        "name": "Libellé affiché dans la navigation",
-        "link": "Destination interne (/view/...) ou URL externe",
-        "icon": "Classe CSS d'icône (exemple: bi bi-grid)",
-        "subitems": "Liste d'entrées enfant (un seul niveau)",
-        "external": "Indique un lien externe à l'application",
-        "divider": "Ajoute un séparateur visuel",
-        "newtab": "Ouvre le lien dans un nouvel onglet"
-      },
       "error": {
-        "load": "La configuration actuelle du menu n'a pas pu être lue. Vous pouvez créer une nouvelle liste.",
-        "yaml": "Le code YAML comporte des erreurs de syntaxe",
-        "req-name": "La clé \"name\" est requise",
-        "req-boolean": "La valeur doit être un booléen (true/false)",
-        "req-array": "La valeur doit être un tableau YAML",
-        "req-string": "La valeur doit être de type texte",
-        "subitems": "L'imbrication de \"subitems\" n'est pas supportée",
-        "unknown-key": "La clé suivante n'est pas supportée"
+        "load": "La configuration actuelle du menu n'a pas pu être lue. Vous pouvez créer une nouvelle liste."
+      },
+      "config": {
+        "title": "Entrée sélectionnée",
+        "help": "Type, libellé, icône et destination",
+        "noSelection": "Sélectionnez une entrée dans l'arbre pour la configurer.",
+        "dividerHelp": "Un séparateur trace une ligne entre deux rubriques du menu.",
+        "submenuHelp": "Un sous-menu regroupe des liens : ajoutez-les avec le bouton « + » de sa ligne, ou glissez-y des liens existants."
       }
     },
     "users": {
       "header": "Utilisateurs",
       "subtitle": "Gérez les comptes, le type d'authentification et les groupes",
       "total": "Utilisateurs",
-      "tablehint": "Modifiez les profils, assignez les groupes et supprimez les comptes inutiles",
       "user": "Utilisateur",
       "type": "Type de connexion",
       "groups": "Groupes",
@@ -183,19 +154,28 @@
       "local": "Local",
       "ldap": "LDAP",
       "edituser": "Modifier l'utilisateur",
-      "changegroups": "Modifier les groupes",
       "deleteuser": "Supprimer l'utilisateur",
-      "preview": "Prévisualisation de l'utilisateur",
       "password": "Mot de passe",
       "askdelete": "Êtes-vous sûr de vouloir supprimer l'utilisateur",
       "gitlab": "GitLab",
-      "externalhint": "Ce compte est servi par le connecteur GitLab : son type et ses groupes liés sont gérés par le connecteur."
+      "externalhint": "Ce compte est servi par le connecteur GitLab : son type et ses groupes liés sont gérés par le connecteur.",
+      "new": "Nouvel utilisateur",
+      "search": "Rechercher un utilisateur ou un groupe",
+      "noresult": "Aucun utilisateur ne correspond à la recherche.",
+      "you": "Vous",
+      "all": "Tous",
+      "empty": "Aucun utilisateur",
+      "localHint": "Mot de passe géré dans Datalchemist",
+      "ldapHint": "Authentifié par l'annuaire LDAP",
+      "gitlabHint": "Connexion avec un compte GitLab",
+      "passwordKeep": "Laissez vide pour conserver le mot de passe actuel.",
+      "groupsSelf": "Vous ne pouvez pas modifier vos propres groupes.",
+      "deleteWarning": "Ses rôles et ses jetons API seront supprimés. Cette action est définitive."
     },
     "groups": {
       "header": "Groupes",
       "subtitle": "Administrez les groupes et leurs descriptions",
       "total": "Groupes",
-      "tablehint": "Créez, modifiez ou supprimez les groupes disponibles",
       "name": "Nom du groupe",
       "description": "Description",
       "addgroup": "Ajouter le groupe",
@@ -204,7 +184,7 @@
       "nameexists": "Ce nom de groupe existe déjà",
       "askdelete": "Êtes-vous sûr de vouloir supprimer le groupe",
       "links": {
-        "column": "Groupes GitLab",
+        "column": "Groupes liés",
         "manage": "Lier des groupes GitLab",
         "title": "Groupes GitLab liés",
         "intro": "Un groupe GitLab lié donne accès à ce groupe local : à chaque connexion, l'appartenance est accordée ou retirée selon ce que GitLab répond. Les appartenances des groupes non liés, elles, restent gérées à la main. Aucun groupe n'est créé automatiquement.",
@@ -217,15 +197,27 @@
         "pathHelp": "Chemin complet, tel qu'il apparaît dans l'URL du groupe. Il change si le groupe est renommé ou déplacé.",
         "gitlabId": "Identifiant",
         "gitlabIdPlaceholder": "45",
-        "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API."
-      }
+        "gitlabIdHelp": "L'identifiant numérique du groupe, stable au renommage. Il n'est comparé que si les groupes sont lus par l'API.",
+        "ldap": {
+          "manage": "Lier des groupes LDAP",
+          "title": "Groupes LDAP liés",
+          "intro": "Un groupe LDAP lié donne accès à ce groupe local : à chaque connexion, l'appartenance est accordée ou retirée selon ce que l'annuaire répond, groupes imbriqués compris. Les appartenances des groupes non liés, elles, restent gérées à la main. Aucun groupe n'est créé automatiquement.",
+          "none": "Aucun groupe LDAP lié.",
+          "dn": "DN du groupe LDAP",
+          "dnHelp": "Nom distinctif complet du groupe. La casse et les espaces autour des virgules sont ignorés."
+        }
+      },
+      "new": "Nouveau groupe",
+      "search": "Rechercher un groupe",
+      "noresult": "Aucun groupe ne correspond à la recherche.",
+      "members": "Membres",
+      "empty": "Aucun groupe"
     },
     "acl": {
       "header": "Contrôle d'accès",
       "subtitle": "Définissez quelles vues sont publiques ou réservées à des groupes",
       "total": "Vues",
       "protectedcount": "Protégées",
-      "tablehint": "Activez la protection d'une vue puis choisissez les groupes autorisés",
       "view": "Vue",
       "status": "État",
       "groupsallow": "Groupes autorisés",
@@ -233,7 +225,13 @@
       "protected": "Protégée",
       "public": "Publique",
       "toggleprotection": "Activer ou désactiver la protection",
-      "allowgroups": "Autoriser des groupes"
+      "search": "Rechercher une vue",
+      "all": "Toutes",
+      "publiccount": "Publiques",
+      "empty": "Aucune vue",
+      "nogroup": "Aucun groupe autorisé",
+      "groups": "Groupes",
+      "publicNote": "Cette vue est publique : les groupes choisis ne s'appliqueront qu'une fois la protection activée."
     },
     "connectors": {
       "header": "Connecteurs",
@@ -243,7 +241,6 @@
         "title": "Connecteur Git (GitLab / GitHub)",
         "description": "Le dépôt est le miroir du contenu du serveur : sources, objets, vues et secrets, identifiants conservés. Chaque modification locale est poussée automatiquement, chaque modification du dépôt est récupérée. Ce qui change des deux côtés devient un conflit à arbitrer ici.",
         "saved": "Configuration enregistrée",
-        "copied": "Adresse copiée",
         "state": {
           "disabled": "Inactif",
           "enabled": "Synchronisation active",
@@ -272,7 +269,13 @@
           "unchanged": "Inchangé (laisser vide pour conserver)",
           "clear": "Effacer",
           "notSet": "Non renseigné",
-          "set": "Renseigné"
+          "set": "Renseigné",
+          "groups": {
+            "repo": "Dépôt",
+            "auth": "Authentification",
+            "sync": "Synchronisation",
+            "secrets": "Chiffrement des secrets"
+          }
         },
         "actions": {
           "test": "Tester la connexion",
@@ -338,15 +341,15 @@
       },
       "list": {
         "open": "Ouvrir",
-        "notConfigured": "Non configuré"
+        "notConfigured": "Non configuré",
+        "active": "Actifs"
       },
       "gitlab": {
         "cardTitle": "Authentification GitLab",
         "cardDescription": "Connexion des utilisateurs par leur compte GitLab, avec appartenance aux groupes locaux déduite de leurs groupes GitLab liés.",
         "title": "Connecteur GitLab (OAuth2 / OpenID Connect)",
-        "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Un compte est créé à la première connexion, à condition qu'au moins un groupe lié corresponde ; aucun groupe local n'est jamais créé.",
+        "description": "Les utilisateurs se connectent avec leur compte GitLab. À chaque connexion, leurs groupes GitLab sont comparés aux liens déclarés sur les groupes locaux : les appartenances correspondantes sont accordées, celles qui ne le sont plus sont retirées. Aucun groupe local n'est jamais créé.",
         "saved": "Configuration enregistrée",
-        "copied": "Adresse copiée",
         "state": {
           "disabled": "Inactif",
           "enabled": "Authentification active",
@@ -365,13 +368,16 @@
           "redirectUrlHelp": "À renseigner seulement si un proxy réécrit l'hôte ou le protocole vus par le serveur.",
           "useApi": "Lire les groupes par l'API (scope read_api)",
           "useApiHelp": "Sans cette option, seules les claims OpenID Connect sont lues : elles ne portent que des chemins de groupes, pas leur identifiant, et le filtre par niveau d'accès y est plus grossier.",
+          "autoCreate": "Créer les comptes à la première connexion",
+          "autoCreateHelp": "Un utilisateur GitLab sans compte en reçoit un à sa première connexion, à condition d'appartenir à au moins un groupe GitLab lié. Désactivé, les comptes se déclarent à la main.",
           "minAccessLevel": "Niveau d'accès minimal dans le groupe",
           "minAccessLevelClaims": "Sans lecture par l'API, GitLab ne distingue que Developer, Maintainer et Owner : un seuil plus bas accepte toute appartenance.",
           "scopes": "Scopes à accorder à l'application GitLab : {scopes}",
-          "unchanged": "Inchangé (laisser vide pour conserver)",
-          "clear": "Effacer",
-          "notSet": "Non renseigné",
-          "set": "Renseigné"
+          "groups": {
+            "application": "Application GitLab",
+            "callback": "Adresse de retour",
+            "groups": "Groupes"
+          }
         },
         "levels": {
           "0": "Toute appartenance",
@@ -424,7 +430,14 @@
           "login": "Champ de l'identifiant",
           "user": "Utilisateur",
           "password": "Mot de passe",
-          "bindHelp": "Compte utilisé pour rechercher les utilisateurs dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme."
+          "bindHelp": "Compte utilisé pour rechercher les utilisateurs et leurs groupes dans l'annuaire. Laissez les deux champs vides pour une recherche anonyme.",
+          "autoCreate": "Créer les comptes à la première connexion",
+          "autoCreateHelp": "Un utilisateur de l'annuaire sans compte en reçoit un à sa première connexion, à condition d'appartenir à au moins un groupe LDAP lié.",
+          "groups": {
+            "server": "Serveur",
+            "search": "Recherche des comptes",
+            "groups": "Groupes et comptes"
+          }
         },
         "actions": {
           "test": "Tester la connexion",
@@ -438,6 +451,7 @@
           "bind": "Compte de recherche",
           "anonymous": "Anonyme",
           "usersHint": "Les comptes LDAP ne sont pas créés automatiquement : ils se déclarent un par un dans",
+          "autoCreateHint": "Les comptes LDAP sont créés à la première connexion des membres d'un groupe lié. Les liens se déclarent dans",
           "saveFirst": "Enregistrez la configuration avant d'activer.",
           "configureFirst": "Renseignez au moins le serveur et la base DN avant d'activer."
         },
@@ -448,6 +462,23 @@
           "reachable": "Annuaire joignable"
         }
       }
+    },
+    "nav": {
+      "instance": "Instance",
+      "access": "Accès",
+      "integrations": "Intégrations"
+    },
+    "icons": {
+      "browse": "Parcourir",
+      "search": "Rechercher une icône (en anglais : home, chart, user…)",
+      "all": "Toutes",
+      "bootstrap": "Bootstrap",
+      "fontAwesome": "Font Awesome",
+      "loading": "Chargement des icônes…",
+      "error": "Le catalogue d'icônes n'a pas pu être chargé.",
+      "none": "Aucune icône pour « {query} ».",
+      "count": "{shown} sur {total} icônes",
+      "more": "Afficher plus"
     }
   },
   "edit": {
@@ -457,7 +488,6 @@
     "name": "Nom",
     "actions": "Actions",
     "subtitle": "Gérez les sources, objets, vues et secrets",
-    "total": "Entrées",
     "add": "Ajouter",
     "secrets": "Secrets",
     "source_hint": "Définit les connecteurs de données (API, fichiers, BDD)",
@@ -472,26 +502,17 @@
     },
     "view_hint": "Assemble les objets pour l'affichage final",
     "secrets_sources_hint": "Utilisés dans les templates de sources (backend)",
-    "modal_add_secret_title": "Ajouter un secret",
     "modal_add_secret_note": "Le secret est chiffré côté backend et utilisable dans les templates de sources.",
     "modal_add_secret_name_help": "Nom de référence utilisé dans vos templates de source",
-    "modal_add_secret_value_help": "Valeur sensible chiffrée en base",
-    "modal_add_generic_note": "Cet élément sera disponible dès l'enregistrement.",
     "modal_add_generic_name_help": "Utilisez un nom explicite et unique",
     "modal_edit_secret_title": "Modifier le secret",
-    "modal_edit_secret_note": "Les changements sont chiffrés côté backend.",
     "modal_edit_secret_name_help": "Nom de référence utilisé dans vos templates de source",
     "modal_edit_secret_value_help": "Nouvelle valeur chiffrée en base",
-    "modal_duplicate_subtitle": "Copie de l’élément et de ses liens",
     "modal_duplicate_note": "La copie reprend le contenu et les liens de l’original. Choisissez le nom de la copie.",
     "modal_duplicate_name_help": "Le nom doit être unique.",
     "duplicate_name_taken": "Le nom « {name} » est déjà utilisé.",
-    "modal_delete_subtitle": "Suppression définitive",
     "modal_delete_warning": "Cette action est irréversible.",
-    "modal_delete_type": "Élément",
     "secrets_edit_disabled": "Édition des secrets désactivée",
-    "secrets_state_enabled": "Secrets activés",
-    "secrets_state_disabled": "Secrets désactivés",
     "secret_value": "Valeur du secret",
     "bundle": {
       "back": "Retour",
@@ -569,18 +590,93 @@
     "sync": {
       "conflict": "En conflit avec le dépôt Git : à arbitrer dans Paramètres › Connecteurs",
       "conflicts": "{count} conflit(s) Git"
+    },
+    "search": "Rechercher par nom ou identifiant",
+    "new": {
+      "source": "Nouvelle source",
+      "item": "Nouvel objet",
+      "view": "Nouvelle vue",
+      "secret": "Nouveau secret"
+    },
+    "kinds": {
+      "source": "Source",
+      "item": "Objet",
+      "view": "Vue",
+      "secret": "Secret"
+    },
+    "columns": {
+      "detail": "Détail",
+      "type": "Type de source"
+    },
+    "source_types": {
+      "all": "Toutes",
+      "file": "Fichier",
+      "url": "URL",
+      "database": "Base de données",
+      "text": "Texte",
+      "execute": "Exécution",
+      "unknown": "Inconnu"
+    },
+    "source_details": {
+      "none": "Pas de configuration",
+      "invalid": "Configuration illisible",
+      "local": "Fichier local",
+      "external": "URL externe",
+      "static": "Statique"
+    },
+    "item_modes": {
+      "visual": "Visuel",
+      "free": "Libre",
+      "free_detail": "HTML / JS libre"
+    },
+    "view_items": "{count} objet(s)",
+    "empty": {
+      "source": "Ajoutez une source de données pour l'exploiter dans vos objets.",
+      "item": "Créez un objet pour mettre en forme les données d'une source.",
+      "view": "Créez une vue pour assembler vos objets.",
+      "secret": "Stockez ici vos clés d'API, mots de passe et jetons d'accès.",
+      "filtered": "Aucun élément ne correspond à la recherche ou au filtre.",
+      "reset": "Réinitialiser les filtres"
+    },
+    "secrets_disabled_help": "La création et la modification des secrets sont désactivées sur cette instance.",
+    "error_unknown": "Erreur inconnue",
+    "rename": "Renommer",
+    "state": {
+      "saved": "Enregistré",
+      "modified": "Non enregistré"
+    },
+    "linked_sources": {
+      "pick": "Lier une source…",
+      "none": "Aucune source liée.",
+      "raw_data": "Données brutes",
+      "get_load_error": "Impossible de charger les variables GET de cette source.",
+      "get_save_error": "Impossible d'enregistrer les variables GET.",
+      "all_linked": "Toutes les sources sont déjà liées",
+      "preview": "Aperçu des données",
+      "open": "Ouvrir la source dans un nouvel onglet",
+      "unlink": "Délier cette source",
+      "raw_data_hint": "Données de toutes les sources liées, telles que l'objet les reçoit"
+    },
+    "save_shortcut": "Enregistrer (Ctrl+S)",
+    "help": {
+      "open": "Aide",
+      "hint": "Ouvrir l'aide-mémoire (F1)",
+      "title": "Aide-mémoire",
+      "search": "Rechercher une variable, un filtre, un exemple…",
+      "topics": "Rubriques",
+      "empty": "Aucun résultat pour « {query} ».",
+      "full_doc": "Documentation complète",
+      "insert": "Insérer",
+      "inserted": "Inséré"
     }
   },
   "templateVariables": {
     "title": "Variables disponibles",
-    "context": {
-      "item": "Référence centralisée pour les templates d'objet et les données des sources liées.",
-      "source": "Référence centralisée pour les templates de source, les dépendances et les boucles."
-    },
     "scope": {
       "items_sources": "Objets / sources",
       "sources_only": "Sources",
       "source_loop": "Boucle source",
+      "source_query": "Requête SQL",
       "object_loop": "Boucle objet",
       "template_variables": "Variables template"
     },
@@ -590,6 +686,7 @@
     "var": "Accède aux variables globales calculées dans le template visuel.",
     "var_loop": "Accède aux variables calculées à l’intérieur de la boucle courante du template visuel.",
     "secret": "Accède à un secret chiffré dans un template de source. Le filtre secret déchiffre la valeur côté backend.",
+    "param": "Dans la requête d'une source base de données, lie la valeur à la requête au lieu de l'y insérer : elle ne peut plus être interprétée comme du SQL. Ne pas l'entourer de guillemets. Une liste donne un marqueur par élément, pour un IN (...).",
     "source_item": "Disponible uniquement dans une source avec une boucle. Représente l'élément courant de la collection parcourue.",
     "value": "Dans une boucle de template objet, contient la valeur courante.",
     "key": "Dans une boucle de template objet, contient l'index ou la clé de la valeur courante.",
@@ -600,10 +697,35 @@
     "title": "Valeurs par défaut des variables GET",
     "help": "Ces valeurs servent uniquement aux aperçus et aux éditeurs.",
     "source_title": "Variables GET de la source",
+    "defaults_title": "Valeurs par défaut",
     "source_help": "Valeurs sauvegardées avec la source et utilisées par défaut dans les aperçus et les éditeurs.",
-    "object_variable_title": "Variables GET",
-    "object_variable_help": "Surcharge locale pour cette variable d'objet. Par défaut, la valeur de la source est utilisée.",
-    "default_placeholder": "Valeur par défaut"
+    "default_placeholder": "Valeur par défaut",
+    "rules": {
+      "title": "Contrôle des valeurs",
+      "help": "Facultatif. Une valeur qui ne respecte pas sa règle fait échouer la source, au lieu d'être insérée dans la requête, l'URL ou le chemin.",
+      "type": "Type attendu",
+      "types": {
+        "none": "Aucun contrôle",
+        "string": "Texte",
+        "int": "Entier",
+        "number": "Nombre",
+        "bool": "Booléen",
+        "enum": "Liste de valeurs"
+      },
+      "required": "Obligatoire",
+      "min": "Minimum",
+      "max": "Maximum",
+      "minLength": "Longueur min.",
+      "maxLength": "Longueur max.",
+      "pattern": "Motif (expression régulière)",
+      "pattern_help": "Le motif doit correspondre à toute la valeur.",
+      "values": "Valeurs autorisées",
+      "values_help": "Séparées par des virgules.",
+      "values_missing": "Indiquez au moins une valeur, séparées par des virgules : sans valeur, la source échoue.",
+      "strict": "Ignorer les variables non contrôlées",
+      "strict_help": "La source ne reçoit que les variables qui ont une règle ; les autres paramètres de l'URL lui sont masqués.",
+      "unused": "non utilisée dans la source"
+    }
   },
   "edititem": {
     "header": "Objet",
@@ -618,23 +740,19 @@
     "preview_query_placeholder": "var=value&lang=fr",
     "preview_reload": "Recharger",
     "templates": {
-      "open": "Templates",
       "title": "Bibliothèque de templates",
       "subtitle": "Choisissez un template, puis renseignez ses données.",
-      "choose": "Choisir un template",
-      "demo": "Aperçu",
       "unavailable": "Ce template n'est plus disponible. Choisissez-en un autre.",
       "use": "Utiliser ce template",
       "selected": "Template sélectionné",
       "change": "Changer de template",
       "convert_to_free": "Convertir en mode libre",
-      "convert_confirm": "Convertir cet objet en mode libre va générer le HTML et le JavaScript depuis le template actuel. Après sauvegarde, il ne sera plus possible de revenir au mode template. Continuer ?"
+      "convert_confirm": "Convertir cet objet en mode libre va générer le HTML et le JavaScript depuis le template actuel. Après sauvegarde, il ne sera plus possible de revenir au mode template. Continuer ?",
+      "change_title": "Changer de template ?",
+      "change_text": "Les réglages qui existent dans les deux templates (titre, collection, couleur…) sont repris. Les autres sont perdus et le nouveau template sera à compléter. Rien n'est enregistré tant que vous ne sauvegardez pas."
     },
     "visual": {
       "configuration": "Configuration des données",
-      "template_placeholder": "{'{{ total_revenue }} €'}",
-      "data_path_placeholder": "items",
-      "options_section": "Options & Fonctionnalités",
       "fields": {
         "title": "Titre",
         "value": "Valeur",
@@ -683,14 +801,40 @@
         "orderDirection": "Sens du tri",
         "globalVariables": "Variables globales",
         "loopVariables": "Variables de boucle"
+      },
+      "ui": {
+        "incomplete": "Configuration à compléter",
+        "to_complete": "À compléter",
+        "columns_first": "Configurez les colonnes du tableau",
+        "none": "Aucun",
+        "custom": "Personnalisée",
+        "custom_color": "Couleur personnalisée",
+        "find_key": "Rechercher une clé",
+        "loading": "Chargement…",
+        "no_key": "Aucune clé détectée dans le premier élément.",
+        "add_rule": "Ajouter une règle",
+        "add_variable": "Ajouter une variable",
+        "variable_name": "nom",
+        "variable_name_rule": "Lettres, chiffres et _ uniquement. Le nom doit commencer par une lettre ou _.",
+        "or": "ou",
+        "op": {
+          "lt": "Inférieur à",
+          "lte": "Inférieur ou égal à",
+          "gt": "Supérieur à",
+          "gte": "Supérieur ou égal à",
+          "between": "Entre",
+          "eq": "Égal à",
+          "neq": "Différent de",
+          "contains": "Contient",
+          "not_contains": "Ne contient pas",
+          "empty": "Est vide",
+          "not_empty": "N'est pas vide"
+        }
       }
     },
-    "mode_label": "Mode d'édition",
     "global": {
       "syntax": "Syntaxe",
-      "examples": "Exemples",
-      "documentation": "Documentation intégrée",
-      "docsbytype": "Une documentation dédiée est disponible dans chaque section"
+      "examples": "Exemples"
     },
     "bootstrap": {
       "description": "Utilisez les classes bootstrap dans votre code HTML pour unifier et personnaliser le rendu visuel de vos objets. La documentation contient de nombreux exemples pour chaque type de rendu souhaité."
@@ -718,6 +862,18 @@
       "events": "Interactions",
       "events_description": "Le diagramme émet un événement à chaque interaction, que le code JavaScript de l'objet peut écouter."
     },
+    "echarts": {
+      "description": "ECharts permet de créer des graphiques chiffrés : courbes, barres, camemberts, jauges, cartes de chaleur, etc. Doit être contenu dans une balise 'div' avec l'attribut 'data-echarts', qui contient l'objet « option » d'ECharts au format JSON. Référez-vous à la documentation pour la liste des options.",
+      "dump": "La configuration peut aussi être construite depuis les données de vos sources. Le filtre 'safe' n'est pas nécessaire.",
+      "sizing": "Dimensionnement",
+      "sizing_description": "Les réglages propres à Datalchemist se placent sous la clé « _dc », qui n'est pas transmise à ECharts. Sans réglage, le graphique fait 400 pixels de haut.",
+      "sizing_aspect": "Hauteur calculée depuis la largeur, en conservant les proportions indiquées. Recommandé : s'adapte à toutes les tailles d'écran. « minHeight » et « maxHeight » bornent le résultat.",
+      "sizing_fixed": "Hauteur fixe, en pixels.",
+      "renderer": "Moteur de rendu : « canvas » (par défaut) ou « svg ».",
+      "events": "Interactions",
+      "events_description": "Le graphique émet un événement à chaque interaction sur sa balise 'div', que le code JavaScript de l'objet peut écouter. « event.detail.params » contient les informations d'ECharts sur l'élément concerné.",
+      "ready": "Émis une fois le graphique affiché. « event.detail.chart » donne l'instance ECharts, pour ce que le JSON ne permet pas d'écrire : fonctions de formatage, mise à jour des données, etc."
+    },
     "nunjucks": {
       "description": "Nunjucks permet de définir des templates. Utilisez les données de vos sources pour construire votre structure sur ces données (boucles, conditions, ...). Référez-vous à la documentation pour plus d'informations.",
       "customfilter": "Filtres additionnels",
@@ -739,16 +895,11 @@
     },
     "javascript": {
       "description": "Le code JavaScript est exécuté après le code HTML et peut utiliser Nunjucks. Il est important de noter que chaque objet datalchemist peut contenir son propre code JavaScript associé, il est donc recommandé d'éviter les conflits potentiels avec les autres objets en utilisant des noms de variables ou de fonctions uniques et en minimisant l'impact sur l'environnement global."
-    }
+    },
+    "split": "Les deux",
+    "split_hint": "Afficher le HTML et le JavaScript côte à côte"
   },
   "editsource": {
-    "type": {
-      "file": "Fichier",
-      "url": "URL",
-      "execute": "Exécuter une commande ou un script",
-      "database": "Base de données",
-      "text": "Création"
-    },
     "debug": {
       "title": "Diagnostic de chargement",
       "all_ok": "aucune source | {n} source chargée sans erreur | {n} sources chargées sans erreur",
@@ -768,8 +919,9 @@
     "format": "Format",
     "database": {
       "connection": "Chaîne de connexion à la base de données",
-      "helper": "Voir l'aide à droite pour plus d'informations sur la syntaxe de la chaîne de connexion.",
-      "query": "Requête SQL"
+      "helper": "Exemple de chaîne de connexion :",
+      "query": "Requête SQL",
+      "param_hint": "Pour une valeur venant de l'URL ou d'une autre source, liez-la à la requête plutôt que de l'y insérer, sans guillemets autour :"
     },
     "file": {
       "path": "Chemin",
@@ -794,13 +946,21 @@
       "method": "Méthode",
       "data": "Donnée (corps de la requête)",
       "key": "Clé",
-      "value": "Valeur"
+      "value": "Valeur",
+      "add_header": "Ajouter un en-tête",
+      "show_value": "Afficher la valeur",
+      "hide_value": "Masquer la valeur"
     },
     "text": {
-      "helper": "Saisir l'objet dans le langage sélectionné. La syntaxe JINJA est valable."
+      "helper": "Saisir l'objet dans le langage sélectionné. La syntaxe JINJA est valable.",
+      "content": "Contenu"
     },
     "loop": "Boucle",
-    "loopinfo": "Plus d'informations"
+    "tab_get": "Variables GET",
+    "side_tabs": "Réglages complémentaires de la source",
+    "loopinfo": "Plus d'informations",
+    "loop_help_1": "Dans la boucle, la valeur de chaque ligne est accessible avec {token}.",
+    "loop_help_2": "Par exemple, si la source de la boucle renvoie les champs {id} et {name}, utilisez {idToken} et {nameToken} dans les autres champs."
   },
   "editview": {
     "header": "Vue",
@@ -816,12 +976,29 @@
     "header_item": "En-tête",
     "size": "Taille",
     "item": "Objet",
-    "addrow": "Ajouter rangée",
-    "additem": "Ajouter objet",
-    "removerow": "Supprimer rangée",
+    "addrow": "Ajouter une rangée",
+    "additem": "Ajouter un objet",
+    "removerow": "Supprimer la rangée",
     "removeitem": "Supprimer l'objet",
     "float": "Flottant",
-    "resize": "Dimensionnement ajusté"
+    "resize": "Dimensionnement ajusté",
+    "choose_item": "Choisir un objet…",
+    "open_item": "Ouvrir l'objet dans un nouvel onglet",
+    "title_placeholder": "Titre (facultatif)",
+    "move_up": "Monter la rangée",
+    "move_down": "Descendre la rangée",
+    "move_left": "Déplacer vers la gauche",
+    "move_right": "Déplacer vers la droite",
+    "usage_hint": "Colonnes occupées sur les 12 de la rangée",
+    "resize_hint": "Glisser pour changer la largeur",
+    "empty_title": "Cette vue est vide",
+    "empty_rows": "Ajoutez une rangée pour y placer vos premiers objets.",
+    "empty_grid": "Ajoutez un objet, puis déplacez-le et redimensionnez-le à la souris.",
+    "grid_hint": "Glissez un objet par son en-tête, redimensionnez-le par ses bords.",
+    "float_help": "Activé : un objet reste là où il est posé. Désactivé : les objets remontent pour combler les vides.",
+    "to_rows_title": "Passer en rangées ?",
+    "to_rows_text": "La grille sera convertie en rangées : les objets sont regroupés par ligne de départ, et leur hauteur, leur position libre et leur dimensionnement ajusté sont perdus. Rien n'est enregistré tant que vous ne sauvegardez pas.",
+    "to_rows_confirm": "Convertir en rangées"
   },
   "home": {
     "welcome": "Bienvenue sur Datalchemist",
@@ -900,7 +1077,6 @@
   "apitokens": {
     "header": "Tokens API",
     "hint": "Un token agit avec vos droits sur l'API (en-tête Authorization: Bearer). Il ne peut ni gérer les tokens ni changer votre mot de passe.",
-    "adminHint": "Tokens de tous les utilisateurs. Révoquer un token coupe immédiatement son accès.",
     "adminSubtitle": "Consultez et révoquez les tokens API des utilisateurs",
     "name": "Nom",
     "owner": "Utilisateur",

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, inject, watch, provide, onMounted } from "vue";
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 import sources from './common/sources.vue'
 import databasevue from './source/database.vue'
@@ -10,13 +10,30 @@ import executevue from './source/execute.vue'
 import textInput from './source/textInput.vue'
 import SourcePreviewModal from './common/SourcePreviewModal.vue';
 import GetVariablesConfig from './common/GetVariablesConfig.vue';
-import Helpers from './item/Helpers.vue';
-import { extractGetVariableNames, valuesForGetVariables } from '@/utils/getVariables.js';
+import GetVariableRules from './common/GetVariableRules.vue';
+import HelpDrawer from './common/HelpDrawer.vue';
+import AdminPage from '@/components/admin/ui/AdminPage.vue';
+import AdminCard from '@/components/admin/ui/AdminCard.vue';
+import AdminTip from '@/components/admin/ui/AdminTip.vue';
+import EditTitle from './common/EditTitle.vue';
+import EditSaveBar from './common/EditSaveBar.vue';
+import { TONES } from '@/components/admin/ui/tones.js';
+import {
+  extractGetVariableNames,
+  getRuleVariableNames,
+  normalizeGetRules,
+  valuesForGetVariables
+} from '@/utils/getVariables.js';
+import { cleanHeaders, normalizeUrlParameters } from '@/utils/urlSource.js';
 
 const typeSource = "source";
 const isPreviewOpen = ref(false);
 
 const route = useRoute();
+const router = useRouter();
+const goBack = () => router.push({ name: 'edit', query: { tab: 'sources' } });
+const showLoopHelp = ref(false);
+const showHelp = ref(false);
 const apiUrl = inject('apiUrl');
 const parameters = inject('parameters', null);
 
@@ -68,6 +85,15 @@ const normalizeJsonSource = (value) => {
     normalized.getDefaults = {};
   }
 
+  // Complété ici, avant la prise de référence : sinon le formulaire URL le
+  // ferait après coup et la source paraîtrait modifiée dès l'ouverture.
+  if (normalized.src === 'url') {
+    normalized.parameters = {
+      ...normalized.parameters,
+      url: normalizeUrlParameters(normalized.parameters.url)
+    };
+  }
+
   return normalized;
 };
 
@@ -84,8 +110,30 @@ const showSourceEditor = computed(
 );
 const detectedGetVariables = computed(() => extractGetVariableNames({
   ...JsonSource.value,
-  getDefaults: undefined
+  getDefaults: undefined,
+  getRules: undefined
 }));
+// Variables proposées au contrôle : celles de la source, et celles qui ont
+// encore une règle sans y figurer.
+const ruleGetVariables = computed(() => getRuleVariableNames(
+  detectedGetVariables.value,
+  JsonSource.value.getRules
+));
+// Colonne de droite en onglets : sources liées, boucle, variables GET.
+const sideTab = ref('sources');
+const linkedSourcesCount = ref(0);
+const hasLoop = computed(() => String(JsonSource.value.loop || '').trim() !== '');
+const sideTabs = computed(() => [
+  { id: 'sources', icon: 'bi bi-diagram-3-fill', labelKey: 'edit.sources', count: linkedSourcesCount.value },
+  { id: 'loop', icon: 'bi bi-arrow-repeat', labelKey: 'editsource.loop', active: hasLoop.value },
+  ...(ruleGetVariables.value.length
+    ? [{ id: 'get', icon: 'bi bi-sliders', labelKey: 'editsource.tab_get', count: ruleGetVariables.value.length }]
+    : []),
+]);
+// L'onglet GET disparaît quand la source n'a plus de variable.
+watch(sideTabs, (tabs) => {
+  if (!tabs.some((tab) => tab.id === sideTab.value)) sideTab.value = 'sources';
+});
 const sourceGetDefaults = computed(() => valuesForGetVariables(
   detectedGetVariables.value,
   JsonSource.value.getDefaults || {}
@@ -95,7 +143,7 @@ provide('source', JsonSource);
 
 function updateSource() {
   if (!SourceInfo.value) {
-    return;
+    return Promise.resolve(false);
   }
 
   if (!JsonSource.value.parameters || typeof JsonSource.value.parameters !== 'object') {
@@ -113,7 +161,11 @@ function updateSource() {
     }
   }
 
-  axios.post(`${apiUrl}/source`, {
+  if (JsonSource.value.parameters.url) {
+    JsonSource.value.parameters.url.headers = cleanHeaders(JsonSource.value.parameters.url.headers);
+  }
+
+  return axios.post(`${apiUrl}/source`, {
     id: SourceInfo.value.id,
     name: SourceInfo.value.name,
     json: JSON.stringify(JsonSource.value)
@@ -122,10 +174,38 @@ function updateSource() {
       baselineSourceInfo.value = cloneData(SourceInfo.value);
       baselineJsonSource.value = cloneData(JsonSource.value);
       save.value.status.show()
+      return true;
     })
     .catch(function () {
       save.value.status.error()
+      return false;
     });
+}
+
+// L'aperçu interroge le serveur : il ne connaît que la version enregistrée.
+// Avec des modifications en attente, on enregistre donc avant d'ouvrir.
+const isSavingForPreview = ref(false);
+
+async function openPreview() {
+  if (hasPendingChanges.value) {
+    isSavingForPreview.value = true;
+    const saved = await updateSource();
+    isSavingForPreview.value = false;
+    if (!saved) {
+      return;
+    }
+  }
+  isPreviewOpen.value = true;
+}
+
+// Les formats ne sont pas les mêmes pour une base de données : sans cela le
+// formulaire disparaît tant qu'un format n'est pas rechoisi.
+function selectSourceType(src) {
+  JsonSource.value.src = src;
+  const formats = src === 'database' ? supportedDb : supportedFlat;
+  if (!formats.includes(JsonSource.value.type)) {
+    JsonSource.value.type = formats[0];
+  }
 }
 
 function updateSourceGetDefaults(value) {
@@ -133,6 +213,25 @@ function updateSourceGetDefaults(value) {
     detectedGetVariables.value,
     value || {}
   );
+}
+
+// Les règles sont facultatives : sans règle, la clé n'est pas écrite du tout,
+// pour ne pas modifier les sources qui n'en ont pas.
+function updateSourceGetRules(value) {
+  const rules = normalizeGetRules(value);
+  if (Object.keys(rules).length) {
+    JsonSource.value.getRules = rules;
+  } else {
+    delete JsonSource.value.getRules;
+  }
+}
+
+function updateSourceGetStrict(value) {
+  if (value) {
+    JsonSource.value.getStrict = true;
+  } else {
+    delete JsonSource.value.getStrict;
+  }
 }
 
 const fetchSource = async (id) => {
@@ -177,15 +276,15 @@ const hasPendingChanges = computed(() => {
   return isJsonSourceChanged || isSourceInfoChanged;
 });
 
-const getSourceIcon = (src) => {
-  switch (src) {
-    case 'file': return 'bi-file-earmark-code';
-    case 'url': return 'bi-link-45deg';
-    case 'database': return 'bi-database';
-    case 'text': return 'bi-blockquote-left';
-    default: return 'bi-file-earmark';
-  }
+// Mêmes icônes que la liste des sources de l'accueil d'édition.
+const SOURCE_ICONS = {
+  file: 'bi bi-file-earmark-text-fill',
+  url: 'bi bi-globe2',
+  database: 'bi bi-database-fill',
+  text: 'bi bi-blockquote-left',
+  execute: 'bi bi-terminal-fill',
 };
+const getSourceIcon = (src) => SOURCE_ICONS[src] || 'bi bi-plug-fill';
 
 watch(hasPendingChanges, (dirty) => {
   if (!save.value.show || !SourceInfo.value) {
@@ -210,220 +309,148 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="admin-edit-source-page container-fluid px-0 py-1 py-lg-2">
-    <div class="d-flex flex-column gap-3 gap-xxl-4">
-      <header class="card admin-edit-source-hero shadow-sm">
-        <div class="card-body p-3 p-lg-4 d-flex flex-column gap-3">
-          <div class="d-flex flex-wrap align-items-center gap-3">
-            <div class="admin-edit-source-hero-icon">
-              <i class="bi" :class="getSourceIcon(JsonSource.src)"></i>
-            </div>
-            <div class="admin-edit-source-title-wrap me-auto">
-              <p class="admin-edit-source-kicker mb-0">{{ $t('menu.edit') }}</p>
-              <h5 class="mb-0 fw-bold text-gradient">{{ SourceInfo ? SourceInfo.name : $t('editsource.header') }}</h5>
-              <p class="mb-0 small text-secondary">{{ $t('editsource.subtitle') }}</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <span v-if="SourceInfo" class="badge rounded-pill admin-edit-source-state-chip text-bg-light border-subtle">
-                <i class="bi bi-hash me-1"></i>{{ SourceInfo.id }}
-              </span>
-              <span v-if="JsonSource.src" class="badge rounded-pill admin-edit-source-state-chip text-bg-primary">
-                {{ $t(`editsource.type.${JsonSource.src}`) }}
-              </span>
-              <span v-if="JsonSource.type" class="badge rounded-pill admin-edit-source-state-chip text-bg-secondary">
-                {{ JsonSource.type }}
-              </span>
-            </div>
-          </div>
+  <section class="adm adm-scope is-single is-wide admin-edit-source-page">
+    <AdminPage compact :title="SourceInfo?.name || $t('editsource.header')" :subtitle="$t('editsource.subtitle')"
+      :icon="getSourceIcon(JsonSource.src)" color="16, 185, 129" :back="$t('menu.edit')" @back="goBack">
+      <template v-if="SourceInfo" #title>
+        <EditTitle v-model="SourceInfo.name" />
+      </template>
+      <template v-if="SourceInfo" #side>
+        <span class="adm-pill" :style="{ '--adm-c': TONES.off }">ID {{ SourceInfo.id }}</span>
+        <span class="adm-pill">
+          {{ $t(`edit.source_types.${JsonSource.src}`) }} · {{ String(JsonSource.type || '').toUpperCase() }}
+        </span>
+        <EditSaveBar part="state" :dirty="hasPendingChanges" />
+        <EditSaveBar :dirty="hasPendingChanges" />
+      </template>
 
-          <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pt-2 border-top border-subtle">
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <RouterLink type="button" class="btn btn-light btn-sm px-3 rounded-pill" :to="{ name: 'edit', query: { tab: 'sources' } }" active-class="active">
-                <i class="bi bi-arrow-left me-1"></i>{{ $t('menu.edit') }}
-              </RouterLink>
-              <button v-if="SourceInfo" type="button" class="btn btn-outline-primary btn-sm px-3 rounded-pill"
-                :title="$t('global.preview_saved_hint')" @click="isPreviewOpen = true">
-                <i class="bi bi-eye-fill me-1"></i>{{ $t('global.preview') }}
+      <div v-if="isLoading" class="adm-skeleton" role="status" :aria-label="$t('editsource.loading')"></div>
+
+      <div v-else-if="loadError" class="adm-banner is-danger" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <strong>{{ $t('editsource.loaderror') }}</strong>
+          <div>{{ loadError }}</div>
+        </div>
+        <button type="button" class="adm-btn" @click="fetchSource(route.params.sourceid)">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>{{ $t('editsource.retry') }}
+        </button>
+      </div>
+
+      <div v-else class="adm-grid is-editor">
+        <AdminCard :title="$t('editsource.config_title')" :hint="$t('editsource.config_help')"
+          class="admin-edit-source-main-panel">
+          <template #tools>
+            <div class="adm-toolbar-end">
+              <button type="button" class="adm-btn is-soft" :aria-pressed="showHelp" :title="$t('edit.help.hint')" @click="showHelp = !showHelp">
+                <i class="bi bi-life-preserver" aria-hidden="true"></i>{{ $t('edit.help.open') }}
+              </button>
+              <button type="button" class="adm-btn is-primary" :disabled="isSavingForPreview" @click="openPreview">
+                <i class="bi bi-eye-fill" aria-hidden="true"></i>
+                {{ hasPendingChanges ? $t('global.save_and_preview') : $t('global.preview') }}
               </button>
             </div>
+          </template>
+          <div v-if="showSourceEditor" class="adm-stack">
+            <div class="adm-field">
+              <span class="adm-label">{{ $t('editsource.type_label') }}</span>
+              <div class="adm-options">
+                <button v-for="item in support" :key="item" type="button" class="adm-option"
+                  :class="{ 'is-active': JsonSource.src === item }" :aria-pressed="JsonSource.src === item"
+                  @click="selectSourceType(item)">
+                  <i :class="getSourceIcon(item)" aria-hidden="true"></i>
+                  <span><strong>{{ $t(`edit.source_types.${item}`) }}</strong></span>
+                </button>
+              </div>
+            </div>
 
-            <div class="flex-grow-1 max-w-md-50" v-if="SourceInfo">
-              <div class="input-group input-group-sm admin-edit-source-name-input-modern">
-                <span class="input-group-text bg-transparent border-end-0 text-secondary"><i class="bi bi-tag"></i></span>
-                <input type="text" class="form-control border-start-0 ps-0" :placeholder="$t('edit.name')" :aria-label="$t('edit.name')"
-                  v-model="SourceInfo.name">
+            <div v-if="isFlatSourceSelected || JsonSource.src === 'database'" class="adm-field">
+              <span class="adm-label">{{ $t('editsource.format') }}</span>
+              <div class="adm-filters">
+                <button v-for="item in (isFlatSourceSelected ? supportedFlat : supportedDb)" :key="item" type="button"
+                  :class="{ 'is-active': JsonSource.type === item }" :aria-pressed="JsonSource.type === item"
+                  @click="JsonSource.type = item">
+                  {{ item.toUpperCase() }}
+                </button>
+              </div>
+            </div>
+
+            <p v-if="parameters?.enableSecret" class="adm-note">
+              <i class="bi bi-shield-lock" aria-hidden="true"></i>
+              <span>{{ $t('editsource.secrets_hint') }} <code v-pre>{{ secret.my_secret | secret }}</code></span>
+            </p>
+
+            <filevue v-if="JsonSource.src === 'file' && supportedFlat.includes(JsonSource.type)"></filevue>
+            <urlvue v-if="JsonSource.src === 'url' && supportedFlat.includes(JsonSource.type)"></urlvue>
+            <executevue v-if="JsonSource.src === 'execute' && supportedFlat.includes(JsonSource.type)"></executevue>
+            <databasevue v-if="JsonSource.src === 'database' && supportedDb.includes(JsonSource.type)"></databasevue>
+            <textInput v-if="JsonSource.src === 'text' && supportedFlat.includes(JsonSource.type)"></textInput>
+          </div>
+        </AdminCard>
+
+        <section class="adm-card admin-edit-source-side">
+          <header class="adm-card-head">
+            <div class="adm-filters is-even admin-edit-source-side-tabs" role="tablist"
+              :aria-label="$t('editsource.side_tabs')">
+              <button v-for="tab in sideTabs" :id="`source-side-tab-${tab.id}`" :key="tab.id" type="button"
+                role="tab" :class="{ 'is-active': sideTab === tab.id }" :aria-selected="sideTab === tab.id"
+                :aria-controls="`source-side-panel-${tab.id}`" @click="sideTab = tab.id">
+                <i :class="tab.icon" aria-hidden="true"></i>{{ $t(tab.labelKey) }}
+                <span v-if="tab.count !== undefined" class="adm-count">{{ tab.count }}</span>
+                <span v-else-if="tab.active" class="admin-edit-source-side-dot" aria-hidden="true"></span>
+              </button>
+            </div>
+          </header>
+
+          <div v-show="sideTab === 'sources'" id="source-side-panel-sources" class="adm-card-body is-flush"
+            role="tabpanel" aria-labelledby="source-side-tab-sources">
+            <sources bare :typeSource="typeSource" :parentId="route.params.sourceid"
+              @count="linkedSourcesCount = $event" />
+          </div>
+
+          <div v-show="sideTab === 'loop'" id="source-side-panel-loop" class="adm-card-body" role="tabpanel"
+            aria-labelledby="source-side-tab-loop">
+            <div class="adm-stack is-tight">
+              <input id="InputLoop" v-model="JsonSource.loop" type="text" class="adm-input adm-mono"
+                :aria-label="$t('editsource.loop')" autocomplete="off" spellcheck="false">
+              <button type="button" class="adm-link" :aria-expanded="showLoopHelp" @click="showLoopHelp = !showLoopHelp">
+                {{ $t('editsource.loopinfo') }}
+                <i :class="showLoopHelp ? 'bi bi-chevron-up' : 'bi bi-chevron-down'" aria-hidden="true"></i>
+              </button>
+              <div v-if="showLoopHelp" class="source-loop-guide">
+                <i18n-t keypath="editsource.loop_help_1" tag="p">
+                  <template #token><code v-text="'{{ item }}'"></code></template>
+                </i18n-t>
+                <i18n-t keypath="editsource.loop_help_2" tag="p" class="mb-0">
+                  <template #id><code>id</code></template>
+                  <template #name><code>nom</code></template>
+                  <template #idToken><code v-text="'{{ item.id }}'"></code></template>
+                  <template #nameToken><code v-text="'{{ item.nom }}'"></code></template>
+                </i18n-t>
               </div>
             </div>
           </div>
-        </div>
-      </header>
 
-      <article v-if="isLoading" class="card admin-edit-source-panel shadow-sm">
-        <div class="card-body p-4 d-flex align-items-center gap-2 text-secondary">
-          <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-          <span>{{ $t('editsource.loading') }}</span>
-        </div>
-      </article>
-
-      <article v-else-if="loadError" class="card admin-edit-source-panel shadow-sm">
-        <div class="card-body p-4">
-          <div class="alert alert-danger mb-3" role="alert">
-            <strong>{{ $t('editsource.loaderror') }}</strong>
-            <div class="small mt-1">{{ loadError }}</div>
-          </div>
-          <button type="button" class="btn btn-outline-danger btn-sm" @click="fetchSource(route.params.sourceid)">
-            <i class="bi bi-arrow-clockwise me-1"></i>{{ $t('editsource.retry') }}
-          </button>
-        </div>
-      </article>
-
-      <div v-else class="row g-3 g-xxl-4 align-items-start">
-        <div class="col-12 col-xxl-8">
-          <article class="card admin-edit-source-panel admin-edit-source-main-panel shadow-sm">
-            <div class="card-body p-0 d-flex flex-column">
-              <div class="admin-edit-source-panel-head px-3 px-lg-4 py-3">
-                <h5 class="admin-edit-source-panel-title mb-1">{{ $t('editsource.config_title') }}</h5>
-                <p class="small text-secondary mb-0">{{ $t('editsource.config_help') }}</p>
-                <p v-if="parameters?.enableSecret" class="small text-secondary mb-0 mt-1">
-                  <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>{{ $t('editsource.secrets_hint') }}
-                  <code class="ms-1" v-pre>{{ secret.my_secret | secret }}</code>
-                </p>
-              </div>
-
-              <div class="p-3 p-lg-4 d-flex flex-column gap-4" v-if="showSourceEditor">
-                <!-- Selector Section -->
-                <div class="source-selector-section pb-3 border-bottom border-subtle">
-                  <div class="mb-3">
-                    <label class="form-label text-secondary small uppercase fw-bold mb-2">{{ $t('editsource.type_label') }}</label>
-                    <div class="row g-2">
-                      <div class="col-6 col-md-3" v-for="item in support" :key="item">
-                        <button 
-                          type="button" 
-                          class="btn w-100 py-3 d-flex flex-column align-items-center justify-content-center gap-2 source-type-card"
-                          :class="JsonSource.src === item ? 'active-source-type' : 'inactive-source-type'"
-                          @click="JsonSource.src = item"
-                        >
-                          <i class="bi" :class="getSourceIcon(item)"></i>
-                          <span>{{ $t(`editsource.type.${item}`) }}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-if="isFlatSourceSelected || JsonSource.src === 'database'" class="mt-3">
-                    <label class="form-label text-secondary small uppercase fw-bold mb-2">{{ $t('editsource.format') }}</label>
-                    <div class="d-flex flex-wrap gap-2">
-                      <button 
-                        v-for="item in (isFlatSourceSelected ? supportedFlat : supportedDb)" 
-                        :key="item"
-                        type="button" 
-                        class="btn btn-sm rounded-pill px-3 py-1 source-format-pill"
-                        :class="JsonSource.type === item ? 'active-format-pill' : 'inactive-format-pill'"
-                        @click="JsonSource.type = item"
-                      >
-                        {{ item.toUpperCase() }}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <filevue v-if="JsonSource.src === 'file' && supportedFlat.includes(JsonSource.type)"></filevue>
-                <urlvue v-if="JsonSource.src === 'url' && supportedFlat.includes(JsonSource.type)"></urlvue>
-                <executevue v-if="JsonSource.src === 'execute' && supportedFlat.includes(JsonSource.type)"></executevue>
-                <databasevue v-if="JsonSource.src === 'database' && supportedDb.includes(JsonSource.type)">
-                </databasevue>
-                <textInput v-if="JsonSource.src === 'text' && supportedFlat.includes(JsonSource.type)"></textInput>
-              </div>
+          <div v-if="ruleGetVariables.length" v-show="sideTab === 'get'" id="source-side-panel-get"
+            class="adm-card-body" role="tabpanel" aria-labelledby="source-side-tab-get">
+            <div class="adm-stack">
+              <p class="adm-subtitle">
+                <i class="bi bi-braces" aria-hidden="true"></i>{{ $t('getVariables.defaults_title') }}
+                <AdminTip :text="$t('getVariables.source_help')" />
+              </p>
+              <GetVariablesConfig bare :model-value="sourceGetDefaults" :variable-names="detectedGetVariables"
+                input-id-prefix="source-get-default" @update:model-value="updateSourceGetDefaults" />
+              <GetVariableRules :model-value="JsonSource.getRules || {}" :strict="JsonSource.getStrict === true"
+                :variable-names="ruleGetVariables" :used-names="detectedGetVariables"
+                input-id-prefix="source-get-rule" @update:model-value="updateSourceGetRules"
+                @update:strict="updateSourceGetStrict" />
             </div>
-          </article>
-        </div>
-
-        <div class="col-12 col-xxl-4">
-          <div class="d-flex flex-column gap-3 admin-edit-source-side">
-            <article v-if="detectedGetVariables.length" class="card admin-edit-source-panel shadow-sm">
-              <div class="card-body p-3 p-lg-4">
-                <button
-                  class="btn btn-outline-secondary btn-sm w-100 d-flex align-items-center justify-content-between gap-2"
-                  type="button"
-                  data-bs-toggle="collapse"
-                  data-bs-target="#sourceGetDefaultsCollapse"
-                  aria-expanded="false"
-                  aria-controls="sourceGetDefaultsCollapse"
-                >
-                  <span class="d-flex align-items-center gap-2">
-                    <i class="bi bi-braces text-primary" aria-hidden="true"></i>
-                    <span>{{ $t('getVariables.source_title') }}</span>
-                    <span class="badge text-bg-secondary">{{ detectedGetVariables.length }}</span>
-                  </span>
-                  <i class="bi bi-caret-down-square-fill" aria-hidden="true"></i>
-                </button>
-                <div id="sourceGetDefaultsCollapse" class="collapse">
-                  <GetVariablesConfig
-                    class="mt-3"
-                    :model-value="sourceGetDefaults"
-                    :variable-names="detectedGetVariables"
-                    :title="$t('getVariables.source_title')"
-                    :help="$t('getVariables.source_help')"
-                    input-id-prefix="source-get-default"
-                    @update:model-value="updateSourceGetDefaults"
-                  />
-                </div>
-              </div>
-            </article>
-
-            <article v-if="JsonSource.src === 'database' && supportedDb.includes(JsonSource.type)"
-              class="card admin-edit-source-panel shadow-sm">
-              <div class="card-body p-3 p-lg-4 d-flex flex-column gap-2">
-                <h6 class="admin-edit-source-panel-title mb-0">{{ $t('editsource.database.connection') }}</h6>
-                <p class="small text-secondary mb-1">{{ JsonSource.type }}</p>
-
-                <div v-if="JsonSource.type === 'mysql'" class="source-db-example">
-                  <code>[username[:password]@][protocol[(address)]]/dbname[?param1=value1&...]</code>
-                  <code>user:password@tcp(localhost:3306)/dbname</code>
-                </div>
-
-                <div v-if="JsonSource.type === 'sqlite'" class="source-db-example">
-                  <code>/path/to/dbname.sqlite</code>
-                </div>
-
-                <div v-if="JsonSource.type === 'postgres'" class="source-db-example">
-                  <code>user=youruser password=yourpassword dbname=yourdbname sslmode=disable host=localhost port=5432</code>
-                </div>
-              </div>
-            </article>
-
-            <Helpers context="source" :sections="['variables']" />
-
-            <article class="card admin-edit-source-panel shadow-sm">
-              <div class="card-body p-3 p-lg-4">
-                <div class="input-group input-group-sm mb-3">
-                  <span class="input-group-text" id="basic-addon3">{{ $t('editsource.loop') }}</span>
-                  <input type="text" class="form-control" id="InputLoop" v-model="JsonSource.loop">
-                </div>
-                <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse"
-                  data-bs-target="#collapseInfoLoop" aria-expanded="false" aria-controls="collapseInfoLoop">
-                  {{ $t('editsource.loopinfo') }} <i class="bi bi-caret-down-square-fill ms-1"></i>
-                </button>
-                <div class="collapse" id="collapseInfoLoop">
-                  <div class="source-loop-guide mt-3">
-                    <p>Dans la <code>loop</code>, vous pouvez récupérer les valeurs de chaque ligne avec la chaîne de
-                      caractère <code v-text="'{{ item }}'"></code>.</p>
-                    <p class="mb-0">Par exemple, si vous avez une loop sur une source qui renvoie les champs
-                      <code>id</code> et <code>nom</code>, vous pouvez utiliser dans les différents champs
-                      <code v-text="'{{ item.id }}'"></code> pour accéder à la valeur de l'<code>id</code> et
-                      <code v-text="'{{ item.nom }}'"></code> pour accéder à la valeur du <code>nom</code>.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </article>
-
-            <sources :typeSource="typeSource" :parentId="route.params.sourceid" />
           </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </AdminPage>
   </section>
+  <HelpDrawer v-model:open="showHelp" context="source" />
   <SourcePreviewModal
     v-if="SourceInfo"
     :show="isPreviewOpen"
@@ -433,3 +460,25 @@ onMounted(async () => {
     @close="isPreviewOpen = false"
   />
 </template>
+
+<style scoped>
+/* La colonne de droite reste en haut quand l'éditeur principal est long. */
+.admin-edit-source-side {
+  align-self: start;
+}
+
+/* Largeur selon le libellé : « Variables GET » déborde d'un tiers de colonne. */
+.adm-filters.is-even.admin-edit-source-side-tabs {
+  width: 100%;
+  grid-auto-columns: auto;
+}
+
+/* Signale un onglet renseigné qui n'a pas d'effectif à afficher. */
+.admin-edit-source-side-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+</style>

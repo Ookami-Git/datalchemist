@@ -1,8 +1,19 @@
 <script setup>
 import { computed, ref, onMounted, inject } from "vue";
 import axios from 'axios';
+import AdminPage from './ui/AdminPage.vue';
+import AdminCard from './ui/AdminCard.vue';
+import { SECTIONS } from './ui/sections.js';
+import { hueOf, initialsOf } from './ui/identity.js';
 
 const apiUrl = inject('apiUrl');
+
+const section = SECTIONS.groups;
+// Fournisseurs externes capables d'alimenter un groupe local.
+const PROVIDERS = {
+    gitlab: { icon: 'bi bi-gitlab', color: '245, 130, 32' },
+    ldap: { icon: 'bi bi-diagram-3-fill', color: '139, 92, 246' },
+};
 
 const Groups = ref({})
 
@@ -18,16 +29,28 @@ const NewGroup = ref({
     description: null
 })
 
-// Liens vers les groupes GitLab. Ils n'ajoutent pas de groupe : ils disent
-// quel groupe local un groupe GitLab alimente, et servent de liste
+// Liens vers les groupes GitLab ou LDAP. Ils n'ajoutent pas de groupe : ils
+// disent quel groupe local un groupe externe alimente, et servent de liste
 // d'autorisation à la connexion.
 const Links = ref([])
 const LinkTarget = ref(null)
+const LinkProvider = ref('gitlab')
 const NewLink = ref({ external_id: '', external_path: '' })
 const linkError = ref('')
 const gitlabConfigured = ref(true)
 // Tant que la connexion GitLab est inactive, la page n'en montre rien.
 const gitlabEnabled = ref(false)
+const ldapEnabled = ref(false)
+
+const enabledProviders = computed(() => [
+    gitlabEnabled.value && 'gitlab',
+    ldapEnabled.value && 'ldap',
+].filter(Boolean));
+
+// Seuls les liens d'un fournisseur actif s'affichent.
+const visibleLinks = computed(() =>
+    Links.value.filter((link) => enabledProviders.value.includes(link.connector))
+);
 
 const groupsList = computed(() =>
     Object.values(Groups.value || {})
@@ -35,11 +58,36 @@ const groupsList = computed(() =>
         .sort((a, b) => a.id - b.id)
 );
 
-const totalGroups = computed(() => groupsList.value.length);
+// Appartenances (utilisateur → groupes), pour afficher l'effectif de chaque
+// groupe.
+const Roles = ref({})
+
+const memberCount = computed(() => {
+    const counts = {};
+    for (const groupIds of Object.values(Roles.value || {})) {
+        for (const groupId of groupIds || []) {
+            counts[groupId] = (counts[groupId] || 0) + 1;
+        }
+    }
+    return counts;
+});
+
+const search = ref('');
+
+// La recherche porte sur le nom et la description du groupe.
+const filteredGroups = computed(() => {
+    const query = search.value.trim().toLowerCase();
+    if (!query) {
+        return groupsList.value;
+    }
+    return groupsList.value.filter((group) =>
+        `${group.name} ${group.description || ''}`.toLowerCase().includes(query)
+    );
+});
 
 const linksByGroup = computed(() => {
     const grouped = {};
-    for (const link of Links.value) {
+    for (const link of visibleLinks.value) {
         (grouped[link.gid] = grouped[link.gid] || []).push(link);
     }
     return grouped;
@@ -48,12 +96,19 @@ const linksByGroup = computed(() => {
 // targetLinks suit la liste rechargée : le modal reste à jour après un ajout
 // ou une suppression sans être refermé.
 const targetLinks = computed(() =>
-    LinkTarget.value ? (linksByGroup.value[LinkTarget.value.id] || []) : []
+    LinkTarget.value
+        ? (linksByGroup.value[LinkTarget.value.id] || []).filter((link) => link.connector === LinkProvider.value)
+        : []
 );
 
 const canAddLink = computed(() =>
     Boolean(NewLink.value.external_id.trim() || NewLink.value.external_path.trim())
 );
+
+// Textes du modal : ceux de GitLab sont à la racine, ceux de LDAP sous `ldap`.
+function linkText(key) {
+    return LinkProvider.value === 'ldap' ? `admin.groups.links.ldap.${key}` : `admin.groups.links.${key}`;
+}
 
 function linkLabel(link) {
     return link.external_path || `#${link.external_id}`;
@@ -73,10 +128,21 @@ const fetchGroups = async () => {
     }
 };
 
+const fetchRoles = async () => {
+    try {
+        const response = await axios.get(`${apiUrl}/roles/users`);
+        Roles.value = response.data || {};
+    } catch (error) {
+        console.error('Failed to fetch roles', error);
+    }
+};
+
 const fetchLinks = async () => {
     try {
-        const response = await axios.get(`${apiUrl}/group/links`);
-        Links.value = response.data || [];
+        const responses = await Promise.all(Object.keys(PROVIDERS).map((connector) =>
+            axios.get(`${apiUrl}/group/links`, { params: { connector } })
+        ));
+        Links.value = responses.flatMap((response) => response.data || []);
     } catch (error) {
         console.error('Failed to fetch group links', error);
     }
@@ -92,8 +158,18 @@ const fetchGitlabConnector = async () => {
     }
 };
 
-function openGroupLinks(group) {
+const fetchLdapConnector = async () => {
+    try {
+        const response = await axios.get(`${apiUrl}/parameters/admin`);
+        ldapEnabled.value = response.data?.ldap === true || response.data?.ldap === 'true';
+    } catch (error) {
+        console.error('Failed to read the ldap connector', error);
+    }
+};
+
+function openGroupLinks(group, provider) {
     LinkTarget.value = group;
+    LinkProvider.value = provider;
     NewLink.value = { external_id: '', external_path: '' };
     linkError.value = '';
 }
@@ -107,7 +183,7 @@ async function AddLink() {
         await axios.post(`${apiUrl}/group/${LinkTarget.value.id}/links`, {
             external_id: NewLink.value.external_id.trim(),
             external_path: NewLink.value.external_path.trim(),
-        });
+        }, { params: { connector: LinkProvider.value } });
         NewLink.value = { external_id: '', external_path: '' };
         await fetchLinks();
     } catch (error) {
@@ -118,7 +194,7 @@ async function AddLink() {
 async function RemoveLink(link) {
     linkError.value = '';
     try {
-        await axios.delete(`${apiUrl}/group/${link.gid}/links/${link.id}`);
+        await axios.delete(`${apiUrl}/group/${link.gid}/links/${link.id}`, { params: { connector: link.connector } });
         await fetchLinks();
     } catch (error) {
         linkError.value = error?.response?.data?.error || error?.message || '';
@@ -138,7 +214,7 @@ function openUpdateGroup(group) {
 }
 
 function openDeleteGroup(group) {
-    GroupAction.value = group;
+    GroupAction.value = Object.assign({}, group);
 }
 
 async function AddGroup() {
@@ -165,6 +241,7 @@ async function RemoveGroup(id) {
         await axios.delete(`${apiUrl}/group/${id}`);
         await fetchGroups();
         await fetchLinks();
+        await fetchRoles();
     } catch (error) {
         console.log(error);
     }
@@ -184,249 +261,299 @@ function checkGroupname(targetName) {
 
 onMounted(() => {
     fetchGroups();
+    fetchRoles();
     fetchLinks();
     fetchGitlabConnector();
+    fetchLdapConnector();
 });
 </script>
 
 <template>
-    <section class="admin-groups-page container-fluid px-0 py-1 py-lg-2">
-        <div class="d-flex flex-column gap-3 gap-xxl-4">
-            <header class="card admin-groups-hero shadow-sm">
-                <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
-                    <div class="admin-groups-hero-icon">
-                        <i class="bi bi-collection-fill"></i>
-                    </div>
-                    <div class="flex-grow-1">
-                        <p class="admin-groups-kicker mb-1">{{ $t('admin.header') }}</p>
-                        <h4 class="mb-1">{{ $t('admin.groups.header') }}</h4>
-                        <p class="mb-0 text-secondary">{{ $t('admin.groups.subtitle') }}</p>
-                    </div>
-                    <span class="badge rounded-pill admin-groups-state-chip text-bg-info">
-                        <i class="bi bi-collection me-1"></i>
-                        {{ $t('admin.groups.total') }}: {{ totalGroups }}
-                    </span>
-                </div>
-            </header>
-
-            <div class="row g-3 g-xxl-4">
-                <div class="col-12 col-xl-4">
-                    <article class="card admin-groups-panel shadow-sm h-100">
-                        <div class="card-body p-4 d-flex flex-column gap-3">
-                            <h5 class="admin-groups-panel-title mb-0">{{ $t('admin.groups.addgroup') }}</h5>
-
-                            <div>
-                                <label class="form-label">{{ $t('admin.groups.name') }}</label>
-                                <input type="text" class="form-control" :class="{ 'is-invalid': isNewGroupDuplicate }"
-                                    :placeholder="$t('admin.groups.name')" :aria-label="$t('admin.groups.name')"
-                                    v-model="NewGroup.name">
-                                <div v-if="isNewGroupDuplicate" class="invalid-feedback">
-                                    {{ $t('admin.groups.nameexists') }}
-                                </div>
-                            </div>
-
-                            <div>
-                                <label class="form-label">{{ $t('admin.groups.description') }}</label>
-                                <input type="text" class="form-control" :placeholder="$t('admin.groups.description')"
-                                    :aria-label="$t('admin.groups.description')" v-model="NewGroup.description">
-                            </div>
-
-                            <button type="button"
-                                class="btn btn-success d-inline-flex align-items-center gap-2 align-self-start"
-                                :title="$t('admin.groups.addgroup')" :disabled="!canCreateGroup" @click="AddGroup()">
-                                <i class="bi bi-plus-lg"></i>
-                                <span>{{ $t('admin.groups.addgroup') }}</span>
-                            </button>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="col-12 col-xl-8">
-                    <article class="card admin-groups-panel admin-groups-table-panel shadow-sm h-100">
-                        <div class="card-body p-0 d-flex flex-column">
-                            <div class="admin-groups-panel-head px-3 px-lg-4 py-3">
-                                <h5 class="admin-groups-panel-title mb-1">{{ $t('admin.groups.header') }}</h5>
-                                <p class="small text-secondary mb-0">{{ $t('admin.groups.tablehint') }}</p>
-                            </div>
-
-                            <div class="table-responsive admin-groups-table-wrap">
-                                <table class="table align-middle mb-0 admin-groups-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" class="col-1">#</th>
-                                            <th scope="col" class="col-2">{{ $t('admin.groups.name') }}</th>
-                                            <th scope="col" class="col-4">{{ $t('admin.groups.description') }}</th>
-                                            <th v-if="gitlabEnabled" scope="col" class="col-3">{{ $t('admin.groups.links.column') }}</th>
-                                            <th scope="col" class="col-2 text-end">{{ $t('admin.users.actions') }}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="table-group-divider">
-                                        <tr v-if="groupsList.length === 0">
-                                            <td :colspan="gitlabEnabled ? 5 : 4" class="text-center text-secondary py-4">-</td>
-                                        </tr>
-                                        <tr v-for="group in groupsList" :key="group.id">
-                                            <th scope="row">{{ group.id }}</th>
-                                            <td>{{ group.name }}</td>
-                                            <td>{{ group.description || '-' }}</td>
-                                            <td v-if="gitlabEnabled">
-                                                <span v-for="link in (linksByGroup[group.id] || [])" :key="link.id"
-                                                    class="badge rounded-pill text-bg-light border me-1"
-                                                    :title="$t('admin.groups.links.column')">
-                                                    <i class="bi bi-gitlab me-1"></i>{{ linkLabel(link) }}
-                                                </span>
-                                                <span v-if="!(linksByGroup[group.id] || []).length" class="text-secondary">-</span>
-                                            </td>
-                                            <td class="text-end">
-                                                <button v-if="gitlabEnabled" type="button" class="btn btn-outline-secondary btn-sm me-1"
-                                                    :title="$t('admin.groups.links.manage')"
-                                                    @click="openGroupLinks(group)" data-bs-toggle="modal"
-                                                    data-bs-target="#GroupLinks">
-                                                    <i class="bi bi-gitlab"></i>
-                                                </button>
-                                                <button v-if="group.id !== 1" type="button"
-                                                    class="btn btn-outline-primary btn-sm me-1"
-                                                    :title="$t('admin.groups.editgroup')"
-                                                    @click="openUpdateGroup(group)" data-bs-toggle="modal"
-                                                    data-bs-target="#UpdateGroup">
-                                                    <i class="bi bi-pencil-square"></i>
-                                                </button>
-                                                <button v-if="group.name !== 'admin'" type="button"
-                                                    class="btn btn-outline-danger btn-sm"
-                                                    :title="$t('admin.groups.deletegroup')"
-                                                    @click="openDeleteGroup(group)" data-bs-toggle="modal"
-                                                    data-bs-target="#DeleteGroup">
-                                                    <i class="bi bi-trash2"></i>
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </article>
-                </div>
+    <AdminPage :title="$t('admin.groups.header')" :subtitle="$t('admin.groups.subtitle')" :icon="section.icon"
+        :color="section.color">
+        <template #side>
+            <div class="adm-stat">
+                <span class="adm-stat-value">{{ groupsList.length }}</span>
+                <span class="adm-stat-label">{{ $t('admin.groups.total') }}</span>
             </div>
-        </div>
-    </section>
+            <div v-if="enabledProviders.length" class="adm-stat">
+                <span class="adm-stat-value">{{ visibleLinks.length }}</span>
+                <span class="adm-stat-label">{{ $t('admin.groups.links.column') }}</span>
+            </div>
+            <button type="button" class="adm-btn is-primary" data-bs-toggle="modal" data-bs-target="#CreateGroup">
+                <i class="bi bi-plus-lg"></i>{{ $t('admin.groups.new') }}
+            </button>
+        </template>
 
+        <AdminCard flush>
+            <template #tools>
+                <div class="adm-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" v-model="search" :placeholder="$t('admin.groups.search')"
+                        :aria-label="$t('admin.groups.search')">
+                </div>
+            </template>
 
-    <div v-if="GroupAction" class="modal fade" id="DeleteGroup" tabindex="-1" aria-labelledby="exampleModalLabel"
-        aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
+            <div v-if="filteredGroups.length === 0" class="adm-empty">
+                <span class="adm-empty-icon"><i class="bi bi-collection" aria-hidden="true"></i></span>
+                <p class="adm-empty-title">
+                    {{ search ? $t('admin.groups.noresult') : $t('admin.groups.empty') }}
+                </p>
+            </div>
+
+            <div v-else class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ $t('admin.groups.name') }}</th>
+                            <th scope="col">{{ $t('admin.groups.description') }}</th>
+                            <th scope="col">{{ $t('admin.groups.members') }}</th>
+                            <th v-if="enabledProviders.length" scope="col">{{ $t('admin.groups.links.column') }}</th>
+                            <th scope="col" class="is-end">{{ $t('admin.users.actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="group in filteredGroups" :key="group.id">
+                            <td>
+                                <div class="adm-identity">
+                                    <span class="adm-avatar is-square" :style="{ '--adm-h': hueOf(group.name) }"
+                                        aria-hidden="true">{{ initialsOf(group.name) }}</span>
+                                    <div class="min-w-0">
+                                        <span class="adm-identity-name">{{ group.name }}</span>
+                                        <span class="adm-identity-meta">ID {{ group.id }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span v-if="group.description">{{ group.description }}</span>
+                                <span v-else class="adm-none">—</span>
+                            </td>
+                            <td>
+                                <span class="adm-pill">
+                                    <i class="bi bi-people-fill" aria-hidden="true"></i>{{ memberCount[group.id] || 0 }}
+                                </span>
+                            </td>
+                            <td v-if="enabledProviders.length">
+                                <div v-if="(linksByGroup[group.id] || []).length" class="adm-chips">
+                                    <span v-for="link in linksByGroup[group.id]" :key="link.id" class="adm-pill"
+                                        :style="{ '--adm-c': PROVIDERS[link.connector].color }">
+                                        <i :class="PROVIDERS[link.connector].icon" aria-hidden="true"></i>{{ linkLabel(link) }}
+                                    </span>
+                                </div>
+                                <span v-else class="adm-none">—</span>
+                            </td>
+                            <td class="is-end">
+                                <div class="adm-row-actions">
+                                    <button v-for="provider in enabledProviders" :key="provider" type="button"
+                                        class="adm-action" :style="{ '--adm-c': PROVIDERS[provider].color }"
+                                        :title="$t(provider === 'ldap' ? 'admin.groups.links.ldap.manage' : 'admin.groups.links.manage')"
+                                        :aria-label="$t(provider === 'ldap' ? 'admin.groups.links.ldap.manage' : 'admin.groups.links.manage')"
+                                        @click="openGroupLinks(group, provider)" data-bs-toggle="modal"
+                                        data-bs-target="#GroupLinks">
+                                        <i :class="PROVIDERS[provider].icon"></i>
+                                    </button>
+                                    <button v-if="group.id !== 1" type="button" class="adm-action"
+                                        :title="$t('admin.groups.editgroup')"
+                                        :aria-label="$t('admin.groups.editgroup')" @click="openUpdateGroup(group)"
+                                        data-bs-toggle="modal" data-bs-target="#UpdateGroup">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button v-if="group.name !== 'admin'" type="button" class="adm-action is-danger"
+                                        :title="$t('admin.groups.deletegroup')"
+                                        :aria-label="$t('admin.groups.deletegroup')" @click="openDeleteGroup(group)"
+                                        data-bs-toggle="modal" data-bs-target="#DeleteGroup">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </AdminCard>
+    </AdminPage>
+
+    <!-- Création -->
+    <div class="modal fade adm-modal" id="CreateGroup" tabindex="-1" aria-labelledby="CreateGroupLabel"
+        aria-hidden="true" :style="{ '--adm-c': section.color }">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" @submit.prevent>
                 <div class="modal-header">
-                    <h1 class="modal-title fs-5" id="exampleModalLabel">{{ $t('admin.groups.header') }} : {{
-                        GroupAction.name }}</h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <span class="adm-modal-icon"><i class="bi bi-collection-fill" aria-hidden="true"></i></span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title" id="CreateGroupLabel">{{ $t('admin.groups.new') }}</h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        :aria-label="$t('global.close')"></button>
                 </div>
                 <div class="modal-body">
-                    <p>{{ $t('admin.groups.askdelete') }} {{ GroupAction.name }} ?</p>
+                    <div class="adm-field">
+                        <label class="adm-label" for="NewGroupName">{{ $t('admin.groups.name') }}</label>
+                        <input id="NewGroupName" type="text" class="adm-input"
+                            :class="{ 'is-invalid': isNewGroupDuplicate }" autocomplete="off" v-model="NewGroup.name">
+                        <p v-if="isNewGroupDuplicate" class="adm-error">{{ $t('admin.groups.nameexists') }}</p>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="NewGroupDescription">{{ $t('admin.groups.description') }}</label>
+                        <input id="NewGroupDescription" type="text" class="adm-input" autocomplete="off"
+                            v-model="NewGroup.description">
+                    </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ $t('global.cancel')
-                        }}</button>
-                    <button type="button" class="btn btn-danger" @click="RemoveGroup(GroupAction.id)"
-                        data-bs-dismiss="modal">{{ $t('global.yes') }}</button>
+                    <button type="button" class="adm-btn is-plain" data-bs-dismiss="modal">
+                        {{ $t('global.cancel') }}
+                    </button>
+                    <button type="button" class="adm-btn is-primary" :disabled="!canCreateGroup" @click="AddGroup()"
+                        data-bs-dismiss="modal">
+                        <i class="bi bi-plus-lg"></i>{{ $t('admin.groups.addgroup') }}
+                    </button>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 
-
-    <div v-if="LinkTarget" class="modal fade" id="GroupLinks" tabindex="-1" aria-labelledby="GroupLinksLabel"
-        aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
+    <!-- Modification -->
+    <div class="modal fade adm-modal" id="UpdateGroup" tabindex="-1" aria-labelledby="UpdateGroupLabel"
+        aria-hidden="true" :style="{ '--adm-c': section.color }">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" @submit.prevent>
                 <div class="modal-header">
-                    <h1 class="modal-title fs-5" id="GroupLinksLabel">
-                        {{ $t('admin.groups.links.title') }} : {{ LinkTarget.name }}
-                    </h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <span class="adm-avatar is-square" :style="{ '--adm-h': hueOf(GroupAction.name) }"
+                        aria-hidden="true">{{ initialsOf(GroupAction.name) }}</span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title" id="UpdateGroupLabel">{{ $t('admin.groups.editgroup') }}</h2>
+                        <p class="adm-modal-sub">ID {{ GroupAction.id }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        :aria-label="$t('global.close')"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-secondary small">{{ $t('admin.groups.links.intro') }}</p>
-
-                    <div v-if="!gitlabConfigured" class="alert alert-warning d-flex align-items-start gap-2">
-                        <i class="bi bi-exclamation-triangle mt-1"></i>
-                        <span>{{ $t('admin.groups.links.notConfigured') }}</span>
+                    <div class="adm-field">
+                        <label class="adm-label" for="groupName">{{ $t('admin.groups.name') }}</label>
+                        <input type="text" class="adm-input" id="groupName" autocomplete="off"
+                            v-model="GroupAction.name">
                     </div>
-
-                    <ul class="list-group mb-3">
-                        <li v-if="targetLinks.length === 0" class="list-group-item text-secondary">
-                            {{ $t('admin.groups.links.none') }}
-                        </li>
-                        <li v-for="link in targetLinks" :key="link.id"
-                            class="list-group-item d-flex align-items-center justify-content-between gap-2">
-                            <span>
-                                <i class="bi bi-gitlab me-2"></i>
-                                <span v-if="link.external_path">{{ link.external_path }}</span>
-                                <span v-if="link.external_id" class="badge rounded-pill text-bg-light border ms-2">
-                                    {{ $t('admin.groups.links.id') }} {{ link.external_id }}
-                                </span>
-                            </span>
-                            <button type="button" class="btn btn-outline-danger btn-sm"
-                                :title="$t('admin.groups.links.remove')" @click="RemoveLink(link)">
-                                <i class="bi bi-trash2"></i>
-                            </button>
-                        </li>
-                    </ul>
-
-                    <div class="row g-2 align-items-end">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label">{{ $t('admin.groups.links.path') }}</label>
-                            <input type="text" class="form-control" v-model="NewLink.external_path"
-                                :placeholder="$t('admin.groups.links.pathPlaceholder')">
-                            <div class="form-text">{{ $t('admin.groups.links.pathHelp') }}</div>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label">{{ $t('admin.groups.links.gitlabId') }}</label>
-                            <input type="text" class="form-control" v-model="NewLink.external_id"
-                                :placeholder="$t('admin.groups.links.gitlabIdPlaceholder')">
-                            <div class="form-text">{{ $t('admin.groups.links.gitlabIdHelp') }}</div>
-                        </div>
-                        <div class="col-12 col-md-2 d-grid">
-                            <button type="button" class="btn btn-success" :disabled="!canAddLink" @click="AddLink()">
-                                <i class="bi bi-plus-lg"></i>
-                            </button>
-                        </div>
+                    <div class="adm-field">
+                        <label class="adm-label" for="groupDescription">{{ $t('admin.groups.description') }}</label>
+                        <input type="text" class="adm-input" id="groupDescription" autocomplete="off"
+                            v-model="GroupAction.description">
                     </div>
-
-                    <div v-if="linkError" class="alert alert-danger mt-3 mb-0 py-2">{{ linkError }}</div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        {{ $t('global.close') }}
+                    <button type="button" class="adm-btn is-plain" data-bs-dismiss="modal">
+                        {{ $t('global.cancel') }}
+                    </button>
+                    <button type="button" class="adm-btn is-primary" @click="UpdateGroup()" data-bs-dismiss="modal">
+                        <i class="bi bi-check-lg"></i>{{ $t('global.apply') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Suppression -->
+    <div class="modal fade adm-modal is-danger" id="DeleteGroup" tabindex="-1" aria-labelledby="DeleteGroupLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="adm-modal-icon"><i class="bi bi-trash3-fill" aria-hidden="true"></i></span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title" id="DeleteGroupLabel">{{ $t('admin.groups.deletegroup') }}</h2>
+                        <p class="adm-modal-sub">{{ GroupAction.name }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        :aria-label="$t('global.close')"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">{{ $t('admin.groups.askdelete') }} <strong>{{ GroupAction.name }}</strong> ?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="adm-btn is-plain" data-bs-dismiss="modal">
+                        {{ $t('global.cancel') }}
+                    </button>
+                    <button type="button" class="adm-btn is-danger" @click="RemoveGroup(GroupAction.id)"
+                        data-bs-dismiss="modal">
+                        <i class="bi bi-trash3"></i>{{ $t('admin.groups.deletegroup') }}
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-
-    <div v-if="GroupAction" class="modal fade" id="UpdateGroup" tabindex="-1" aria-labelledby="UpdateGroupLabel"
-        aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
+    <!-- Liens GitLab ou LDAP -->
+    <div class="modal fade adm-modal" id="GroupLinks" tabindex="-1" aria-labelledby="GroupLinksLabel"
+        aria-hidden="true" :style="{ '--adm-c': PROVIDERS[LinkProvider].color }">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <form v-if="LinkTarget" class="modal-content" @submit.prevent="AddLink()">
                 <div class="modal-header">
-                    <h1 class="modal-title fs-5" id="UpdateGroupLabel">{{ $t('admin.groups.header') }} : #{{
-                        GroupAction.id }} {{ GroupAction.name }}</h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <span class="adm-modal-icon"><i :class="PROVIDERS[LinkProvider].icon" aria-hidden="true"></i></span>
+                    <div class="flex-grow-1">
+                        <h2 class="modal-title" id="GroupLinksLabel">{{ $t(linkText('title')) }}</h2>
+                        <p class="adm-modal-sub">{{ LinkTarget.name }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        :aria-label="$t('global.close')"></button>
                 </div>
                 <div class="modal-body">
-                    <label for="groupName" class="form-label">{{ $t('admin.groups.name') }}</label>
-                    <input type="text" class="form-control" id="groupName" v-model="GroupAction.name">
-                    <br>
-                    <label for="groupDescription" class="form-label">{{ $t('admin.groups.description') }}</label>
-                    <input type="text" class="form-control" id="groupDescription" v-model="GroupAction.description">
+                    <p class="adm-help">{{ $t(linkText('intro')) }}</p>
+
+                    <p v-if="LinkProvider === 'gitlab' && !gitlabConfigured" class="adm-note" style="--adm-c: 245, 158, 11">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <span>{{ $t('admin.groups.links.notConfigured') }}</span>
+                    </p>
+
+                    <ul v-if="targetLinks.length" class="adm-rows">
+                        <li v-for="link in targetLinks" :key="link.id" class="adm-row">
+                            <div class="adm-row-main">
+                                <i :class="[PROVIDERS[LinkProvider].icon, 'me-2']" aria-hidden="true"></i>
+                                <span v-if="link.external_path" class="adm-mono">{{ link.external_path }}</span>
+                                <span v-if="link.external_id" class="adm-pill ms-2">
+                                    {{ $t('admin.groups.links.id') }} {{ link.external_id }}
+                                </span>
+                            </div>
+                            <button type="button" class="adm-action is-danger"
+                                :title="$t('admin.groups.links.remove')"
+                                :aria-label="$t('admin.groups.links.remove')" @click="RemoveLink(link)">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </li>
+                    </ul>
+                    <p v-else class="adm-none mb-0">{{ $t(linkText('none')) }}</p>
+
+                    <p class="adm-subtitle">{{ $t(linkText('manage')) }}</p>
+                    <div v-if="LinkProvider === 'ldap'" class="adm-field">
+                        <label class="adm-label" for="NewLinkDn">{{ $t('admin.groups.links.ldap.dn') }}</label>
+                        <input id="NewLinkDn" type="text" class="adm-input" v-model="NewLink.external_path"
+                            placeholder="cn=team,ou=groups,dc=example,dc=com">
+                        <p class="adm-help">{{ $t('admin.groups.links.ldap.dnHelp') }}</p>
+                    </div>
+                    <div v-else class="adm-form-row">
+                        <div class="adm-field">
+                            <label class="adm-label" for="NewLinkPath">{{ $t('admin.groups.links.path') }}</label>
+                            <input id="NewLinkPath" type="text" class="adm-input" v-model="NewLink.external_path"
+                                :placeholder="$t('admin.groups.links.pathPlaceholder')">
+                            <p class="adm-help">{{ $t('admin.groups.links.pathHelp') }}</p>
+                        </div>
+                        <div class="adm-field">
+                            <label class="adm-label" for="NewLinkId">{{ $t('admin.groups.links.gitlabId') }}</label>
+                            <input id="NewLinkId" type="text" class="adm-input" v-model="NewLink.external_id"
+                                :placeholder="$t('admin.groups.links.gitlabIdPlaceholder')">
+                            <p class="adm-help">{{ $t('admin.groups.links.gitlabIdHelp') }}</p>
+                        </div>
+                    </div>
+
+                    <p v-if="linkError" class="adm-error">{{ linkError }}</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ $t('global.cancel')
-                        }}</button>
-                    <button type="button" class="btn btn-primary" @click="UpdateGroup()" data-bs-dismiss="modal">{{
-                        $t('global.apply') }}</button>
+                    <button type="button" class="adm-btn is-plain" data-bs-dismiss="modal">
+                        {{ $t('global.close') }}
+                    </button>
+                    <button type="submit" class="adm-btn is-primary" :disabled="!canAddLink">
+                        <i class="bi bi-plus-lg"></i>{{ $t('global.add') }}
+                    </button>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
-
 </template>

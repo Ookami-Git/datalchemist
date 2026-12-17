@@ -9,6 +9,13 @@
         reverse_proxy devcontainer:8080
     }
 
+    # Serveur MCP → backend Go (flush immédiat pour le flux SSE)
+    handle /mcp* {
+        reverse_proxy devcontainer:8080 {
+            flush_interval -1
+        }
+    }
+
     # Tout le reste → Vite
     reverse_proxy devcontainer:5173
 }

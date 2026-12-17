@@ -24,6 +24,30 @@ Datalchemist assemble des **sources** de données, les met en forme dans des **o
 | Lier | `POST /api/source/require`, `POST /api/item/require` | champs `requires` / `sources` des `save_*` |
 | Supprimer | `DELETE /api/source/:id`, `/api/item/:id`, `/api/view/:id` | `delete_source`, `delete_item`, `delete_view` |
 
+### Administration
+
+Le MCP couvre aussi tout ce que l'API permet à un jeton en dehors du contenu. Ces outils agissent tout de suite sur l'instance : ne s'en servir que sur demande explicite de l'utilisateur.
+
+| Intention | API REST | Outil MCP |
+| --- | --- | --- |
+| Paramètres (menu, nom, vue par défaut, couleurs, `ldap_*`) | `GET /api/parameters/admin`, `PUT /api/parameter/:nom` | `get_parameters`, `save_parameter` |
+| Utilisateurs | `GET /api/users`, `POST /api/user`, `PUT` / `DELETE /api/user/:id` | `list_users`, `save_user`, `delete_user` |
+| Groupes | `GET /api/groups`, `POST /api/group`, `PUT` / `DELETE /api/group/:id` | `list_groups`, `save_group`, `delete_group` |
+| Appartenances | `GET /api/roles/users`, `POST /api/roles`, `DELETE /api/roles/user/:uid/group/:gid` | `list_memberships`, `set_membership` |
+| ACL des vues | `GET` / `POST /api/acl`, `DELETE /api/acl/view/:vid/group/:gid` | `list_acl`, `set_view_access` |
+| Liens vers les groupes GitLab ou LDAP (`?connector=ldap`) | `GET /api/group/links`, `POST /api/group/:id/links`, `DELETE /api/group/:id/links/:lid` | `list_group_links`, `add_group_link`, `delete_group_link` |
+| Secrets | `GET /api/secrets`, `POST /api/secret`, `PUT` / `DELETE /api/secret/:id` | `list_secrets`, `save_secret`, `delete_secret` |
+| Connecteur Git | `/api/connector/git` (`status`, `test`, `enable`, `disable`, `sync`, `conflict/:kind/:id`) | `git_connector`, `git_conflict` |
+| Connecteur GitLab | `/api/connector/gitlab` (`test`, `enable`, `disable`) | `gitlab_connector` |
+| Export et import d'archives | `POST /api/export`, `/api/import/preview`, `/api/import/apply` | `export_bundle`, `import_bundle` |
+| Toute autre route | `/api/…` | `api_request` |
+
+- Le **menu** est le paramètre `menu`, une liste YAML : `{name, link, icon, newtab, external}`, `{divider: true}` ou `{name, icon, subitems: [...]}`. `link` vaut `/view/<id>` pour une vue, `icon` est une classe Bootstrap Icons. `save_parameter` **remplace** la valeur : lire d'abord, modifier, renvoyer le YAML complet.
+- Le groupe `1` est celui des **administrateurs**. Les ACL ne comptent que pour une vue `protected`.
+- `save_user` et `save_group` avec `id` ne changent que les champs fournis ; `set_membership` et `set_view_access` n'écrivent rien si l'état demandé est déjà en place.
+- `api_request` rejoue une route `/api/…` telle quelle (`method`, `path`, `query`, `body`), avec les règles de l'API décrites ci-dessous. Préférer un outil dédié quand il existe.
+- La gestion des jetons API et le changement de son propre mot de passe restent réservés à une session de l'interface (`403 session_required`).
+
 Les paramètres d'URL d'une vue (`?client=acme`) se passent en query string à l'API, et dans le champ `get` (`{"client": ["acme"]}`) aux outils MCP.
 
 ### Différences d'écriture à connaître
@@ -55,6 +79,8 @@ La définition d'une source (champ `json` de l'API, `config` du MCP) :
 | `loop` | Vide, ou un chemin de données à itérer (voir *Boucles*). |
 | `parameters` | Options par type. Seul `parameters.url` existe. |
 | `getDefaults` | Valeurs par défaut des variables `get.*` pour l'aperçu de l'éditeur (ignorées par le serveur). |
+| `getRules` | Facultatif. Règles de contrôle des variables `get.*`, appliquées par le serveur avant le rendu (voir *Sécuriser les variables `get`*). |
+| `getStrict` | Facultatif. `true` : la source ne reçoit que les variables déclarées dans `getRules`. |
 
 `parameters.url` : `method` (`GET`/`POST`), `data` (corps pour POST), `headers` (liste de `{key, value}`), `authentication` (`{enabled, user, password}`, Basic), `skipverify` (ignore le certificat TLS), `proxy`, `aws_auth` (`{enabled, access_key, secret_key, region, service}`, signature AWS v4).
 
@@ -97,8 +123,52 @@ Toutes les chaînes de la définition sont rendues avant récupération : `path`
 | `get.<nom>` | `{{ get.client[0] }}` | paramètres d'URL de la vue ; c'est un **tableau** (`| d(…)` pour une valeur par défaut) |
 | `item` | `{{ item }}` | l'élément courant, dans une boucle uniquement |
 | `secret.<nom>` | `{{ secret.mon_token | secret }}` | sources **seulement** ; le filtre `secret` déchiffre côté serveur |
+| filtre `param` | `{{ get.nom[0] | param }}` | requête d'une source `database` **seulement** ; lie la valeur au lieu de l'insérer |
 
 Une source ne voit que les sources listées dans ses `requires` (et leurs propres dépendances, chargées avant). Pas de dépendance circulaire : l'arête serait ignorée.
+
+### Sécuriser les variables `get`
+
+Une valeur `get.*` vient de l'URL : n'importe quel visiteur de la vue la choisit. Insérée telle quelle, elle peut changer le sens d'une requête SQL, d'une URL ou d'un chemin de fichier. Deux protections existent, facultatives et cumulables ; **les utiliser dans toute nouvelle source qui consomme `get.*`**.
+
+**1. `getRules` : contrôler la valeur avant le rendu.** Une valeur qui ne respecte pas sa règle fait échouer la source (`get.page: expected an integer` dans `/debug`), sans rien exécuter.
+
+```json
+{
+  "src": "database", "type": "postgres", "path": "…",
+  "query": "SELECT * FROM commandes WHERE client = {{ get.client[0] | param }} ORDER BY {{ get.tri | first | d('date', true) }} LIMIT {{ get.page | first | d('20', true) }}",
+  "getRules": {
+    "client": { "type": "string", "required": true, "maxLength": 50 },
+    "tri":    { "type": "enum", "values": ["date", "montant"] },
+    "page":   { "type": "int", "min": 1, "max": 200 }
+  },
+  "getStrict": true
+}
+```
+
+| Type | Contraintes | Valeur acceptée |
+| --- | --- | --- |
+| `string` (défaut) | `minLength`, `maxLength`, `pattern` | texte ; `pattern` est une expression régulière (RE2) qui doit couvrir **toute** la valeur |
+| `int` | `min`, `max` | entier, réécrit sous forme canonique (`007` → `7`) |
+| `number` | `min`, `max` | nombre décimal fini |
+| `bool` | — | `true`, `false`, `1` ou `0` |
+| `enum` | `values` (obligatoire) | une des valeurs listées, à l'identique |
+
+- `required: true` refuse l'absence ; sinon une variable absente ou vide n'est pas contrôlée : prévoir une valeur par défaut avec `{{ get.page | first | d('20', true) }}` (`get.page[0]` échoue quand la variable est absente de l'URL).
+- Une variable déclarée n'accepte qu'**une** valeur : `?x=1&x=2` est refusé. Elle reste un tableau : `{{ get.x[0] }}`.
+- Une variable sans règle passe telle quelle, sauf avec `"getStrict": true`, qui masque à la source toute variable non déclarée.
+- Une règle mal formée (type inconnu, motif invalide, `enum` sans `values`) fait échouer la source.
+- Les règles sont propres à la source : les autres sources de la vue et le template de l'objet reçoivent toujours les paramètres d'origine.
+
+**2. `| param` : lier la valeur à la requête SQL.** Dans la `query` d'une source `database`, `{{ valeur | param }}` écrit un marqueur (`?`, ou `$1` pour postgres) et transmet la valeur à part : elle ne peut plus être interprétée comme du SQL. C'est la protection à utiliser pour du texte libre, qu'aucune règle ne peut rendre inoffensif (`O'Brien` est un nom légitime).
+
+- **Sans guillemets autour** : `WHERE nom = {{ get.nom[0] | param }}`, pas `'{{ … | param }}'`.
+- Fonctionne avec toute valeur, pas seulement `get` : `{{ item.id | param }}`, `{{ sn.autre.code | param }}`.
+- Le type est conservé : les valeurs `get` sont des chaînes, écrire `{{ get.page[0] | int | param }}` pour lier un entier (`LIMIT`, comparaison numérique).
+- Recherche partielle : `LIKE {{ ('%' ~ get.q[0] ~ '%') | param }}`.
+- Une liste donne un marqueur par élément : `WHERE id IN ({{ get.ids | param }})`. Une liste vide est refusée.
+- Un marqueur ne remplace qu'une **valeur**. Pour un nom de colonne ou de table (`ORDER BY`), insérer la variable directement et la contraindre par une règle `enum`.
+- Hors de la requête d'une source `database`, `param` fait échouer la source.
 
 ### Boucles
 
@@ -116,9 +186,9 @@ Pour chaque élément, la définition est rendue avec `item` = l'élément, puis
 
 ## Secrets : jamais en clair
 
-Ne jamais écrire une valeur sensible (mot de passe, jeton, clé d'API) dans une source, un template ou une vue. L'API ne permet pas de créer un secret utilisable à la place de l'utilisateur :
+Ne jamais écrire une valeur sensible (mot de passe, jeton, clé d'API) dans une source, un template ou une vue. Elle va dans un **secret**, chiffré par le serveur :
 
-1. Demander à l'utilisateur de créer le secret dans l'interface : **Paramètres → Secrets**, un nom et la valeur. L'onglet n'existe que si la clé d'instance est configurée.
+1. De préférence, demander à l'utilisateur de créer le secret dans l'interface : **Paramètres → Secrets**, un nom et la valeur. L'onglet n'existe que si la clé d'instance est configurée. S'il donne lui-même la valeur et demande de l'enregistrer, `save_secret` (`POST /api/secret` avec `{name, secret}`) le fait ; ne jamais inventer une valeur, ni la répéter dans une réponse.
 2. Le référencer **par son nom** dans la définition d'une source : `{{ secret.mon_token | secret }}`, par exemple dans un en-tête `Authorization` ou une chaîne de connexion.
 3. Sans le secret, la source échoue (valeur vide ou erreur de déchiffrement), ce que montre le diagnostic.
 

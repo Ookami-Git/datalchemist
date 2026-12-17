@@ -1,14 +1,20 @@
 <script setup>
 import { computed, ref, inject, watch, onMounted, onBeforeUnmount, nextTick, provide } from "vue";
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import axios from 'axios';
 
 import HtmlEditor from "./item/HtmlEditor.vue";
 import JSEditor from "./item/JavascriptEditor.vue";
 import VisualTemplateEditor from "./item/VisualTemplateEditor.vue";
 import TemplatePickerModal from "./item/TemplatePickerModal.vue";
-import Helpers from "./item/Helpers.vue";
+import HelpDrawer from "./common/HelpDrawer.vue";
 import sources from "./common/sources.vue";
+import AdminPage from '@/components/admin/ui/AdminPage.vue';
+import AdminCard from '@/components/admin/ui/AdminCard.vue';
+import EditTitle from './common/EditTitle.vue';
+import EditSaveBar from './common/EditSaveBar.vue';
+import { TONES } from '@/components/admin/ui/tones.js';
+import AdminDialog from '@/components/admin/ui/AdminDialog.vue';
 import Preview from '../view/preview.vue';
 import { compileTemplateDefinition, templateCatalog } from '@/templates/catalog.js';
 import {
@@ -25,6 +31,8 @@ import {
   VISUAL_ITEM_MODE
 } from '@/utils/itemTemplate.js';
 
+import { carryTemplateConfig, isTemplateConfigCustomized } from '@/utils/templateConfig.js';
+
 const props = defineProps({
   itemid: [String, Number]
 });
@@ -32,6 +40,13 @@ const props = defineProps({
 const typeSource = "item";
 
 const route = useRoute();
+const router = useRouter();
+const goBack = () => router.push({ name: 'edit', query: { tab: 'items' } });
+// Fichier affiché par l'éditeur en mode libre : 'html' ou 'js'.
+const CODE_TAB_KEY = 'datalchemist.edititem.codeTab';
+const storedCodeTab = localStorage.getItem(CODE_TAB_KEY);
+// 'html', 'js', ou 'both' pour les deux côte à côte.
+const codeTab = ref(['html', 'js', 'both'].includes(storedCodeTab) ? storedCodeTab : 'html');
 const itemid = props.itemid || route.params.itemid;
 const save = inject('save');
 const apiUrl = inject('apiUrl');
@@ -54,6 +69,24 @@ const previewModalBodyClass = 'item-preview-modal-open';
 // Preview modal
 const showPreview = ref(false);
 const showTemplatePicker = ref(false);
+const showHelp = ref(false);
+// Dernier éditeur de code utilisé (0 : HTML, 1 : JavaScript), pour savoir où
+// insérer un extrait de l'aide quand les deux sont affichés.
+const lastEditor = ref(0);
+
+function insertSnippet({ text, kind }) {
+  const editors = [...document.querySelectorAll('.admin-edit-item-editor-wrap .CodeMirror')].map((el) => el.CodeMirror);
+  let index = lastEditor.value;
+  if (codeTab.value === 'html') index = 0;
+  else if (codeTab.value === 'js') index = 1;
+  else if (kind === 'js') index = 1;
+  else if (kind === 'html') index = 0;
+
+  const editor = editors[index];
+  if (!editor) return;
+  editor.replaceSelection(text);
+  editor.focus();
+}
 const showConvertConfirmModal = ref(false);
 const previewQueryInput = ref('');
 const previewQueryParams = ref({});
@@ -127,6 +160,7 @@ function handlePreviewKeydown(event) {
   if (showPreview.value) closePreview();
   if (showTemplatePicker.value) closeTemplatePicker();
   if (showConvertConfirmModal.value) showConvertConfirmModal.value = false;
+  if (pendingTemplateKey.value) pendingTemplateKey.value = '';
 }
 const code = ref("<!-- HTML Code -->");
 const codeJs = ref("// Javascript Code");
@@ -210,18 +244,42 @@ function confirmFreeMode() {
 
   editorMode.value = FREE_ITEM_MODE;
   refreshSaveStatus();
-  nextTick(() => {
-    bindTabListeners();
-    refreshCodeMirror();
-  });
+  nextTick(refreshCodeMirror);
   showConvertConfirmModal.value = false;
+}
+
+// Changer de template repart d'une configuration neuve : on reprend ce qui
+// existe dans les deux templates et on prévient avant de perdre le reste.
+const pendingTemplateKey = ref('');
+const pendingTemplate = computed(() => templateCatalog.find((entry) => entry.key === pendingTemplateKey.value) || null);
+
+function applyVisualTemplate(template) {
+  visualTemplateMeta.value = {
+    ...createVisualItemParameters(template),
+    config: carryTemplateConfig(selectedVisualTemplate.value, visualTemplateMeta.value?.config, template)
+  };
+  refreshSaveStatus();
 }
 
 function selectVisualTemplate(key) {
   const template = templateCatalog.find((entry) => entry.key === key);
-  if (template) {
-    visualTemplateMeta.value = createVisualItemParameters(template);
+  if (!template || template.key === selectedVisualTemplate.value?.key) {
+    return;
   }
+
+  if (isTemplateConfigCustomized(selectedVisualTemplate.value, visualTemplateMeta.value?.config)) {
+    pendingTemplateKey.value = template.key;
+    return;
+  }
+
+  applyVisualTemplate(template);
+}
+
+function confirmTemplateChange() {
+  if (pendingTemplate.value) {
+    applyVisualTemplate(pendingTemplate.value);
+  }
+  pendingTemplateKey.value = '';
 }
 
 const hasPendingChanges = computed(() => {
@@ -335,18 +393,11 @@ const refreshCodeMirror = () => {
   });
 };
 
-const tabButtons = ref([]);
-const onTabShown = () => refreshCodeMirror();
-
-function bindTabListeners() {
-  tabButtons.value.forEach((tab) => {
-    tab.removeEventListener('shown.bs.tab', onTabShown);
-  });
-  tabButtons.value = Array.from(document.querySelectorAll('[data-bs-toggle="tab"]'));
-  tabButtons.value.forEach((tab) => {
-    tab.addEventListener('shown.bs.tab', onTabShown);
-  });
-}
+// Un éditeur masqué (v-show) se redessine quand il redevient visible.
+watch(codeTab, (tab) => {
+  localStorage.setItem(CODE_TAB_KEY, tab);
+  nextTick(refreshCodeMirror);
+});
 
 watch([showPreview, showTemplatePicker, showConvertConfirmModal], ([isPreviewOpen, isTemplatePickerOpen, isConvertConfirmOpen]) => {
   document.body.classList.toggle(previewModalBodyClass, isPreviewOpen || isTemplatePickerOpen || isConvertConfirmOpen);
@@ -357,177 +408,144 @@ onMounted(async () => {
   await loadPreviewSourceConfigs();
   save.value.function = updateItem
   save.value.status.show()
-  bindTabListeners();
   window.addEventListener('keydown', handlePreviewKeydown);
   refreshCodeMirror();
 })
 
 onBeforeUnmount(() => {
-  tabButtons.value.forEach((tab) => {
-    tab.removeEventListener('shown.bs.tab', onTabShown);
-  });
-
   window.removeEventListener('keydown', handlePreviewKeydown);
   document.body.classList.remove(previewModalBodyClass);
 });
 </script>
 
 <template>
-  <section class="admin-edit-item-page container-fluid px-0 py-1 py-lg-2">
-    <div class="d-flex flex-column gap-3 gap-xxl-4">
-      <header class="card admin-edit-item-hero shadow-sm">
-        <div class="card-body p-3 p-lg-4 d-flex flex-column gap-3">
-          <div class="d-flex flex-wrap align-items-center gap-3">
-            <div class="admin-edit-item-hero-icon">
-              <i class="bi bi-braces-asterisk"></i>
-            </div>
-            <div class="admin-edit-item-title-wrap me-auto">
-              <p class="admin-edit-item-kicker mb-0">{{ $t('menu.edit') }}</p>
-              <h5 class="mb-0 fw-bold text-gradient">{{ ItemInfo ? ItemInfo.name : $t('edititem.header') }}</h5>
-              <p class="mb-0 small text-secondary">{{ $t('edititem.subtitle') }}</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <span v-if="ItemInfo" class="badge rounded-pill admin-edit-item-state-chip text-bg-light border-subtle">
-                <i class="bi bi-hash me-1"></i>{{ ItemInfo.id }}
-              </span>
-              <span v-if="ItemInfo" class="badge rounded-pill admin-edit-item-state-chip text-bg-primary">
-                {{ editorMode === VISUAL_ITEM_MODE ? 'Visual' : 'Code' }}
-              </span>
-            </div>
-          </div>
+  <section class="adm adm-scope is-single is-wide admin-edit-item-page">
+    <AdminPage compact :title="ItemInfo?.name || $t('edititem.header')" :subtitle="$t('edititem.subtitle')"
+      icon="bi bi-box-seam-fill" color="59, 130, 246" :back="$t('menu.edit')" @back="goBack">
+      <template v-if="ItemInfo" #title>
+        <EditTitle :model-value="ItemInfo.name" @update:model-value="updateItemName" />
+      </template>
+      <template v-if="ItemInfo" #side>
+        <span class="adm-pill" :style="{ '--adm-c': TONES.off }">ID {{ ItemInfo.id }}</span>
+        <span class="adm-pill">
+          {{ editorMode === VISUAL_ITEM_MODE ? $t('edit.item_modes.visual') : $t('edit.item_modes.free') }}
+        </span>
+        <EditSaveBar part="state" :dirty="hasPendingChanges" />
+        <EditSaveBar :dirty="hasPendingChanges" />
+      </template>
 
-          <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 pt-2 border-top border-subtle">
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
-              <RouterLink type="button" class="btn btn-light btn-sm px-3 rounded-pill" :to="{ name: 'edit', query: { tab: 'items' } }" active-class="active">
-                <i class="bi bi-arrow-left me-1"></i>{{ $t('menu.edit') }}
-              </RouterLink>
-              <button type="button" class="btn btn-outline-primary btn-sm px-3 rounded-pill" @click="openPreview"
-                :title="$t('edititem.preview_local_hint')" :disabled="!ItemInfo">
-                <i class="bi bi-eye-fill me-1"></i>{{ $t('edititem.preview') }}
-              </button>
-            </div>
+      <div v-if="isLoading" class="adm-skeleton" role="status" :aria-label="$t('edititem.loading')"></div>
 
-            <div class="flex-grow-1 max-w-md-50" v-if="ItemInfo">
-              <div class="input-group input-group-sm admin-edit-item-name-input-modern">
-                <span class="input-group-text bg-transparent border-end-0 text-secondary"><i class="bi bi-tag"></i></span>
-                <input id="item-name-input" type="text" class="form-control border-start-0 ps-0" :placeholder="$t('edit.name')"
-                  :aria-label="$t('edit.name')" :value="ItemInfo.name"
-                  @input="updateItemName($event.target.value)">
-              </div>
-            </div>
-          </div>
+      <div v-else-if="loadError" class="adm-banner is-danger" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <strong>{{ $t('edititem.loaderror') }}</strong>
+          <div>{{ loadError }}</div>
         </div>
-      </header>
+        <button type="button" class="adm-btn" @click="fetchItem">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>{{ $t('edititem.retry') }}
+        </button>
+      </div>
 
-      <article v-if="isLoading" class="card admin-edit-item-panel shadow-sm">
-        <div class="card-body p-4 d-flex align-items-center gap-2 text-secondary">
-          <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-          <span>{{ $t('edititem.loading') }}</span>
-        </div>
-      </article>
-
-      <article v-else-if="loadError" class="card admin-edit-item-panel shadow-sm">
-        <div class="card-body p-4">
-          <div class="alert alert-danger mb-3" role="alert">
-            <strong>{{ $t('edititem.loaderror') }}</strong>
-            <div class="small mt-1">{{ loadError }}</div>
-          </div>
-          <button type="button" class="btn btn-outline-danger btn-sm" @click="fetchItem">
-            <i class="bi bi-arrow-clockwise me-1"></i>{{ $t('edititem.retry') }}
-          </button>
-        </div>
-      </article>
-
-      <div v-else class="row g-3 g-xxl-4 align-items-start">
-        <div class="col-12 col-xxl-8">
-
-
+      <div v-else class="adm-grid is-editor">
+        <div class="adm-stack">
           <VisualTemplateEditor v-if="editorMode === VISUAL_ITEM_MODE" :template-meta="visualTemplateMeta"
-            :item-id="itemid"
-            :source-list-version="sourceListVersion"
-            @update:template-meta="updateVisualTemplateMeta" />
+            :item-id="itemid" :source-list-version="sourceListVersion"
+            @update:template-meta="updateVisualTemplateMeta">
+            <template #tools>
+              <button type="button" class="adm-btn is-soft" :aria-pressed="showHelp" :title="$t('edit.help.hint')" @click="showHelp = !showHelp">
+                <i class="bi bi-life-preserver" aria-hidden="true"></i>{{ $t('edit.help.open') }}
+              </button>
+              <button type="button" class="adm-btn is-primary" :title="$t('edititem.preview_local_hint')" @click="openPreview">
+                <i class="bi bi-eye-fill" aria-hidden="true"></i>{{ $t('edititem.preview') }}
+              </button>
+            </template>
+          </VisualTemplateEditor>
 
-          <article v-else class="card admin-edit-item-panel admin-edit-item-editor-panel shadow-sm">
-            <div class="card-body p-0 d-flex flex-column">
-              <div class="admin-edit-item-panel-head px-3 py-2 d-flex align-items-center justify-content-between border-bottom">
-                <ul class="nav nav-tabs admin-edit-item-tabs border-0" id="myTab" role="tablist">
-                  <li class="nav-item" role="presentation">
-                    <button class="nav-link active d-flex align-items-center gap-2 py-2 px-3 border-0" id="html-tab" data-bs-toggle="tab" data-bs-target="#html-tab-pane"
-                      type="button" role="tab" aria-controls="html-tab-pane" aria-selected="true">
-                      <i class="bi bi-filetype-html text-danger fs-5"></i>
-                      <span class="fw-medium">template.html</span>
-                    </button>
-                  </li>
-                  <li class="nav-item" role="presentation">
-                    <button class="nav-link d-flex align-items-center gap-2 py-2 px-3 border-0" id="javascript-tab" data-bs-toggle="tab"
-                      data-bs-target="#javascript-tab-pane" type="button" role="tab" aria-controls="javascript-tab-pane"
-                      aria-selected="false">
-                      <i class="bi bi-filetype-js text-warning fs-5"></i>
-                      <span class="fw-medium">script.js</span>
-                    </button>
-                  </li>
-                </ul>
-                <span class="badge text-secondary bg-body-tertiary border font-monospace small px-2 py-1">Mode Libre</span>
+          <AdminCard v-else flush class="admin-edit-item-editor-panel">
+            <template #tools>
+              <div class="adm-filters" role="tablist">
+                <button type="button" role="tab" :class="{ 'is-active': codeTab === 'html' }"
+                  :aria-selected="codeTab === 'html'" @click="codeTab = 'html'">
+                  <i class="bi bi-filetype-html" aria-hidden="true"></i>template.html
+                </button>
+                <button type="button" role="tab" :class="{ 'is-active': codeTab === 'js' }"
+                  :aria-selected="codeTab === 'js'" @click="codeTab = 'js'">
+                  <i class="bi bi-filetype-js" aria-hidden="true"></i>script.js
+                </button>
+                <button type="button" role="tab" class="admin-edit-item-split-tab" :class="{ 'is-active': codeTab === 'both' }"
+                  :aria-selected="codeTab === 'both'" :title="$t('edititem.split_hint')" @click="codeTab = 'both'">
+                  <i class="bi bi-layout-split" aria-hidden="true"></i>{{ $t('edititem.split') }}
+                </button>
               </div>
+              <div class="adm-toolbar-end">
+                <button type="button" class="adm-btn is-soft" :aria-pressed="showHelp" :title="$t('edit.help.hint')" @click="showHelp = !showHelp">
+                  <i class="bi bi-life-preserver" aria-hidden="true"></i>{{ $t('edit.help.open') }}
+                </button>
+                <button type="button" class="adm-btn is-primary" :title="$t('edititem.preview_local_hint')" @click="openPreview">
+                  <i class="bi bi-eye-fill" aria-hidden="true"></i>{{ $t('edititem.preview') }}
+                </button>
+              </div>
+            </template>
 
-              <div class="tab-content admin-edit-item-editor-stage" id="code-tab-content" v-if="parameter?.name">
-                <div class="tab-pane fade show active" id="html-tab-pane" role="tabpanel" aria-labelledby="html-tab"
-                  tabindex="0">
-                  <div class="admin-edit-item-editor-wrap px-2 px-lg-3 pb-3">
-                    <HtmlEditor />
-                  </div>
-                </div>
-                <div class="tab-pane fade" id="javascript-tab-pane" role="tabpanel" aria-labelledby="javascript-tab"
-                  tabindex="0">
-                  <div class="admin-edit-item-editor-wrap px-2 px-lg-3 pb-3">
-                    <JSEditor />
-                  </div>
-                </div>
+            <div v-if="parameter?.name" class="admin-edit-item-editor-stage" :class="{ 'is-split': codeTab === 'both' }">
+              <div v-show="codeTab !== 'js'" class="admin-edit-item-editor-wrap" role="tabpanel" @focusin="lastEditor = 0">
+                <HtmlEditor />
+              </div>
+              <div v-show="codeTab !== 'html'" class="admin-edit-item-editor-wrap" role="tabpanel" @focusin="lastEditor = 1">
+                <JSEditor />
               </div>
             </div>
-          </article>
+          </AdminCard>
         </div>
 
-        <div class="col-12 col-xxl-4">
-          <div class="d-flex flex-column gap-3 admin-edit-item-side">
-            <div v-if="editorMode === VISUAL_ITEM_MODE" class="card admin-edit-item-template-card">
-              <div class="card-body p-2 d-flex flex-column gap-2">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                  <span class="fw-semibold small text-secondary">
-                    <i class="bi bi-layout-text-window-reverse me-1 text-primary"></i>{{ $t('edititem.templates.open') }}
-                  </span>
-                  <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none admin-edit-item-template-change fw-semibold" 
-                      style="font-size: 0.75rem;" @click="showTemplatePicker = true">
-                      <i class="bi bi-pencil-square me-1"></i>{{ $t('global.edit') }}
-                    </button>
-                    <span class="text-secondary" style="font-size: 0.75rem;">|</span>
-                    <button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none fw-semibold"
-                      style="font-size: 0.75rem;" @click="switchEditorMode(FREE_ITEM_MODE)">
-                      <i class="bi bi-code-slash me-1"></i>{{ $t('edititem.templates.convert_to_free') }}
-                    </button>
-                  </div>
-                </div>
-                
-                <div class="bg-body-tertiary rounded p-2 d-flex align-items-center justify-content-between border" style="border-style: dashed !important;">
-                  <span class="admin-edit-item-template-name text-truncate small fw-semibold" :title="selectedVisualTemplate?.name" style="font-size: 0.85rem;">
-                    {{ selectedVisualTemplate?.name || '-' }}
-                  </span>
-                  <span class="badge text-bg-secondary ms-2 opacity-75">v{{ selectedVisualTemplate?.major || '-' }}</span>
-                </div>
-              </div>
-            </div>
-            <Helpers v-if="editorMode === FREE_ITEM_MODE || visualTemplateHelpSections.length"
-              :sections="editorMode === VISUAL_ITEM_MODE ? visualTemplateHelpSections : null" />
-            <sources :typeSource="typeSource" :parentId="itemid" @source-change="handleSourceChange" />
-          </div>
+        <div class="adm-stack">
+          <AdminCard v-if="editorMode === VISUAL_ITEM_MODE" :title="$t('edititem.templates.selected')">
+            <template #tools>
+              <span class="adm-pill" :style="{ '--adm-c': TONES.off }">v{{ selectedVisualTemplate?.major || '-' }}</span>
+            </template>
+            <strong class="adm-identity-name">{{ selectedVisualTemplate?.name || '-' }}</strong>
+            <template #foot>
+              <button type="button" class="adm-btn is-danger" @click="switchEditorMode(FREE_ITEM_MODE)">
+                <i class="bi bi-code-slash" aria-hidden="true"></i>{{ $t('edititem.templates.convert_to_free') }}
+              </button>
+              <button type="button" class="adm-btn" @click="showTemplatePicker = true">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ $t('edititem.templates.change') }}
+              </button>
+            </template>
+          </AdminCard>
+
+          <sources :typeSource="typeSource" :parentId="itemid" :can-insert="editorMode === FREE_ITEM_MODE"
+            @source-change="handleSourceChange" @insert="insertSnippet" />
         </div>
       </div>
-    </div>
+    </AdminPage>
+
+    <AdminDialog v-if="showConvertConfirmModal" danger icon="bi bi-exclamation-triangle-fill"
+      :title="$t('edititem.templates.convert_to_free')" @close="showConvertConfirmModal = false">
+      <p class="mb-0">{{ $t('edititem.templates.convert_confirm') }}</p>
+      <template #footer>
+        <button type="button" class="adm-btn" @click="showConvertConfirmModal = false">{{ $t('global.cancel') }}</button>
+        <button type="button" class="adm-btn is-danger" @click="confirmFreeMode">
+          {{ $t('edititem.templates.convert_to_free') }}
+        </button>
+      </template>
+    </AdminDialog>
+
+    <AdminDialog v-if="pendingTemplate" icon="bi bi-arrow-repeat" :title="$t('edititem.templates.change_title')"
+      :subtitle="pendingTemplate.name" @close="pendingTemplateKey = ''">
+      <p class="mb-0">{{ $t('edititem.templates.change_text') }}</p>
+      <template #footer>
+        <button type="button" class="adm-btn" @click="pendingTemplateKey = ''">{{ $t('global.cancel') }}</button>
+        <button type="button" class="adm-btn is-primary" @click="confirmTemplateChange">
+          {{ $t('edititem.templates.change') }}
+        </button>
+      </template>
+    </AdminDialog>
   </section>
 
   <!-- Modal Preview -->
-  <div class="modal fade admin-edit-item-preview-modal" tabindex="-1" role="dialog" aria-modal="true"
+  <div class="modal fade adm-scope admin-edit-item-preview-modal" tabindex="-1" role="dialog" aria-modal="true"
     :aria-hidden="!showPreview" aria-labelledby="item-preview-modal-title" :class="{ show: showPreview }"
     :style="{ display: showPreview ? 'block' : 'none' }" @click.self="closePreview">
     <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered admin-edit-item-preview-dialog">
@@ -584,36 +602,11 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
+  <HelpDrawer v-model:open="showHelp" context="item"
+    :sections="editorMode === VISUAL_ITEM_MODE ? visualTemplateHelpSections : null"
+    :kind="editorMode === FREE_ITEM_MODE && codeTab !== 'both' ? codeTab : null"
+    :can-insert="editorMode === FREE_ITEM_MODE" @insert="insertSnippet" />
+
   <TemplatePickerModal :open="showTemplatePicker" :selected-key="visualTemplateMeta.templateKey"
     @close="closeTemplatePicker" @select="selectVisualTemplate" />
-
-  <!-- Modal Conversion Libre -->
-  <div v-if="showConvertConfirmModal" class="modal fade show" tabindex="-1" role="dialog" aria-modal="true"
-    style="display: block; z-index: 1050;" @click.self="showConvertConfirmModal = false">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content shadow-lg border-0">
-        <div class="modal-header border-0 bg-body-tertiary">
-          <h5 class="modal-title d-flex align-items-center gap-2 fw-bold text-danger">
-            <i class="bi bi-exclamation-triangle-fill"></i>
-            <span>{{ $t('edititem.templates.convert_to_free') }}</span>
-          </h5>
-          <button type="button" class="btn-close" aria-label="Close" @click="showConvertConfirmModal = false"></button>
-        </div>
-        <div class="modal-body py-4">
-          <p class="mb-0 text-secondary" style="font-size: 0.95rem; line-height: 1.5;">
-            {{ $t('edititem.templates.convert_confirm') }}
-          </p>
-        </div>
-        <div class="modal-footer border-0 bg-body-tertiary">
-          <button type="button" class="btn btn-light btn-sm px-3 rounded-pill" @click="showConvertConfirmModal = false">
-            {{ $t('global.cancel') }}
-          </button>
-          <button type="button" class="btn btn-danger btn-sm px-3 rounded-pill" @click="confirmFreeMode">
-            {{ $t('global.yes') }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div v-if="showConvertConfirmModal" class="modal-backdrop fade show" style="z-index: 1040;"></div>
 </template>

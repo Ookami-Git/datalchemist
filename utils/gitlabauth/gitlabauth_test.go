@@ -1,6 +1,7 @@
 package gitlabauth
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -141,6 +142,7 @@ func configuredService(t *testing.T, stub *gitlabStub, cfg Config) *Service {
 	t.Helper()
 	service := NewService()
 	cfg.URL = stub.server.URL
+	cfg.AutoCreate = true
 	if cfg.ClientID == "" {
 		cfg.ClientID = "client-id"
 	}
@@ -258,6 +260,47 @@ func TestAuthenticateCreatesAccountAndSyncsRoles(t *testing.T) {
 	}
 	if got := userGroups(t, user.ID); fmt.Sprint(got) != fmt.Sprint(expected) {
 		t.Fatalf("resynchronisation inattendue : %v", got)
+	}
+}
+
+func TestAuthenticateCreatesAccountOnlyWhenAllowed(t *testing.T) {
+	setupTestDatabase(t)
+	stub := newGitlabStub(t)
+	service := configuredService(t, stub, Config{})
+	core := newGroup(t, "core")
+	linkGroup(t, core, "", "datalchemist/core")
+
+	if err := service.Save(Config{URL: stub.server.URL, ClientID: "client-id"}, CredentialsPatch{}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	// Création désactivée : un inconnu est refusé, même membre d'un groupe lié.
+	if _, err := service.Authenticate(context.Background(), stub.code, "verifier", ""); !errors.Is(err, ErrNoAccount) {
+		t.Fatalf("refus attendu sans création automatique, obtenu %v", err)
+	}
+	if _, err := database.UserGet("chloe"); err == nil {
+		t.Fatal("aucun compte ne doit être créé quand la création est désactivée")
+	}
+
+	// Un compte GitLab déclaré à la main se connecte et reçoit ses groupes.
+	uid := database.UserAdd(models.Users{Name: "chloe", Type: UserType})
+	user, err := service.Authenticate(context.Background(), stub.code, "verifier", "")
+	if err != nil || user.ID != uid {
+		t.Fatalf("compte déclaré à la main : %+v (%v)", user, err)
+	}
+	if got := userGroups(t, uid); fmt.Sprint(got) != fmt.Sprint([]uint{core}) {
+		t.Fatalf("appartenances inattendues : %v", got)
+	}
+
+	// Une configuration d'avant l'option créait toujours les comptes.
+	if _, err := database.ConnectorSave(models.Connectors{Type: Connector, Config: `{"url":"https://gitlab.test"}`}); err != nil {
+		t.Fatalf("save legacy row: %v", err)
+	}
+	legacy := NewService()
+	if err := legacy.Load(); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if !legacy.Settings().Config.AutoCreate {
+		t.Fatal("une configuration sans l'option doit garder la création automatique")
 	}
 }
 

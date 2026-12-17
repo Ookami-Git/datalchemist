@@ -267,6 +267,44 @@ func TestGroupLinksRequireAnExistingGroupAndAValue(t *testing.T) {
 	}
 }
 
+func TestGroupsByUserListsOnlyOwnGroups(t *testing.T) {
+	dbGorm = nil
+	viper.Set("database", filepath.Join(t.TempDir(), "test.sqlite"))
+	defer func() { dbGorm = nil }()
+
+	if err := Init(); err != nil {
+		t.Fatalf("initialize database: %v", err)
+	}
+
+	member := UserAdd(models.Users{Name: "ada", Type: "local"})
+	other := UserAdd(models.Users{Name: "bob", Type: "local"})
+	zeta := GroupAdd(models.Groups{Name: "zeta", Description: "dernier"})
+	alpha := GroupAdd(models.Groups{Name: "alpha"})
+	elsewhere := GroupAdd(models.Groups{Name: "elsewhere"})
+	if member == 0 || other == 0 || zeta == 0 || alpha == 0 || elsewhere == 0 {
+		t.Fatal("create fixtures")
+	}
+	RolesAdd(models.Roles{Gid: zeta, User: member})
+	RolesAdd(models.Roles{Gid: alpha, User: member})
+	// Une appartenance en double ne doit pas doubler le groupe.
+	RolesAdd(models.Roles{Gid: alpha, User: member})
+	RolesAdd(models.Roles{Gid: elsewhere, User: other})
+
+	groups, err := GroupsByUser(member)
+	if err != nil {
+		t.Fatalf("groups of a member: %v", err)
+	}
+	if len(groups) != 2 || groups[0].Name != "alpha" || groups[1].Name != "zeta" || groups[1].Description != "dernier" {
+		t.Fatalf("groupes inattendus : %+v", groups)
+	}
+
+	// Sans groupe, la liste est vide, pas nulle : elle part telle quelle en JSON.
+	groups, err = GroupsByUser(member + other + 100)
+	if err != nil || groups == nil || len(groups) != 0 {
+		t.Fatalf("liste vide attendue : %+v (%v)", groups, err)
+	}
+}
+
 func TestRolesSyncFromConnectorLeavesManualMembershipsAlone(t *testing.T) {
 	dbGorm = nil
 	viper.Set("database", filepath.Join(t.TempDir(), "test.sqlite"))

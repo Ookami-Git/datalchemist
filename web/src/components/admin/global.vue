@@ -1,9 +1,14 @@
 <script setup>
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import axios from 'axios';
+import AdminPage from './ui/AdminPage.vue';
+import AdminCard from './ui/AdminCard.vue';
+import { SECTIONS } from './ui/sections.js';
 
 const apiUrl = inject('apiUrl');
 const save = inject('save');
+
+const section = SECTIONS.global;
 
 const parameter = ref(null);
 const originalParameter = ref(null);
@@ -12,6 +17,12 @@ const views = ref([]);
 const languageOptions = [
     { id: 'en', label: 'English', flagCode: 'gb' },
     { id: 'fr', label: 'Français', flagCode: 'fr' },
+];
+
+// Un dégradé d'arrière-plan par thème : les deux paramètres qui le bornent.
+const backgroundThemes = [
+    { id: 'light', labelKey: 'admin.global.light', icon: 'bi bi-sun-fill', start: 'bg_color_light', end: 'bg_color2_light' },
+    { id: 'dark', labelKey: 'admin.global.dark', icon: 'bi bi-moon-stars-fill', start: 'bg_color_dark', end: 'bg_color2_dark' },
 ];
 
 save.value.safe();
@@ -99,143 +110,79 @@ onMounted(async () => {
 </script>
 
 <template>
-    <section class="admin-global-page container-fluid px-0 py-1 py-lg-2">
-        <div v-if="parameter" class="d-flex flex-column gap-4">
-            <header class="card admin-hero shadow-sm">
-                <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
-                    <div class="admin-hero-icon">
-                        <i class="bi bi-sliders2-vertical"></i>
+    <AdminPage :title="$t('admin.global.header')" :subtitle="$t('admin.global.subtitle')" :icon="section.icon"
+        :color="section.color">
+        <template #side>
+            <span class="adm-pill" :style="{ '--adm-c': hasUnsavedChanges ? '245, 158, 11' : '16, 185, 129' }">
+                <i :class="hasUnsavedChanges ? 'bi bi-exclamation-circle-fill' : 'bi bi-check-circle-fill'"
+                    aria-hidden="true"></i>
+                {{ hasUnsavedChanges ? $t('admin.global.pending') : $t('admin.global.synced') }}
+            </span>
+        </template>
+
+        <div v-if="parameter" class="adm-grid">
+            <AdminCard :title="$t('admin.global.identity')" :hint="$t('admin.global.identityHint')">
+                <div class="adm-form">
+                    <div class="adm-field">
+                        <label class="adm-label" for="GlobalName">{{ $t('admin.global.name') }}</label>
+                        <input id="GlobalName" type="text" class="adm-input" v-model="parameter.name">
+                        <p class="adm-help">{{ $t('admin.global.nameHelp') }}</p>
                     </div>
-                    <div class="flex-grow-1">
-                        <p class="admin-kicker mb-1">{{ $t('admin.header') }}</p>
-                        <h4 class="mb-1">{{ $t('admin.global.header') }}</h4>
-                        <p class="mb-0 text-secondary">{{ parameter.name }}</p>
+
+                    <div class="adm-field">
+                        <label class="adm-label" for="GlobalDefaultView">{{ $t('admin.global.defaultview') }}</label>
+                        <select id="GlobalDefaultView" class="adm-input" v-model="parameter.defaultview">
+                            <option value="">—</option>
+                            <option v-for="view in views" :key="view.id" :value="view.id">{{ view.name }}</option>
+                        </select>
+                        <p class="adm-help">{{ $t('admin.global.defaultviewHelp') }}</p>
                     </div>
-                    <span class="badge rounded-pill admin-state-chip"
-                        :class="hasUnsavedChanges ? 'text-bg-warning' : 'text-bg-success'">
-                        <i
-                            :class="hasUnsavedChanges ? 'bi bi-exclamation-circle-fill me-1' : 'bi bi-check-circle-fill me-1'"></i>
-                        {{ hasUnsavedChanges ? $t('admin.global.pending') : $t('admin.global.synced') }}
-                    </span>
-                </div>
-            </header>
 
-            <div class="row g-4">
-                <div class="col-12 col-xl-5">
-                    <article class="card admin-panel shadow-sm h-100">
-                        <div class="card-body p-4">
-                            <h5 class="panel-title">{{ $t('admin.global.header') }}</h5>
-
-                            <div class="mb-3">
-                                <label class="form-label">{{ $t('admin.global.name') }}</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-card-heading"></i></span>
-                                    <input type="text" class="form-control" v-model="parameter.name">
-                                </div>
-                            </div>
-
-                            <div class="mb-0">
-                                <label class="form-label">{{ $t('admin.global.defaultview') }}</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-house-door"></i></span>
-                                    <select class="form-select" v-model="parameter.defaultview">
-                                        <option value="">-</option>
-                                        <option v-for="view in views" :key="view.id" :value="view.id">{{ view.name }}
-                                        </option>
-                                    </select>
-                                </div>
-                            </div>
-
+                    <div class="adm-field">
+                        <span class="adm-label">{{ $t('admin.global.lang') }}</span>
+                        <div class="adm-options" role="group" :aria-label="$t('admin.global.lang')">
+                            <button v-for="language in languageOptions" :key="language.id" type="button"
+                                class="adm-option" :class="{ 'is-active': parameter.lang === language.id }"
+                                :aria-pressed="parameter.lang === language.id" @click="parameter.lang = language.id">
+                                <span class="fi" :class="`fi-${language.flagCode}`" aria-hidden="true"></span>
+                                <strong>{{ language.label }}</strong>
+                            </button>
                         </div>
-                    </article>
+                        <p class="adm-help">{{ $t('admin.global.langHelp') }}</p>
+                    </div>
                 </div>
+            </AdminCard>
 
-                <div class="col-12 col-xl-7">
-                    <article class="card admin-panel shadow-sm h-100">
-                        <div class="card-body p-4">
-                            <h5 class="panel-title">{{ $t('admin.global.bg') }}</h5>
-
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <label class="form-label d-block">{{ $t('admin.global.lang') }}</label>
-                                    <div class="language-toggle" role="group" :aria-label="$t('admin.global.lang')">
-                                        <button v-for="language in languageOptions" :key="language.id" type="button"
-                                            class="language-toggle-btn"
-                                            :class="{ 'is-active': parameter.lang === language.id }"
-                                            :aria-pressed="parameter.lang === language.id"
-                                            @click="parameter.lang = language.id">
-                                            <span class="lang-flag fi" :class="`fi-${language.flagCode}`"
-                                                aria-hidden="true"></span>
-                                            <span>{{ language.label }}</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row g-3 mt-1">
-                                <div class="col-md-6">
-                                    <div class="color-card">
-                                        <div class="color-card-title">
-                                            <i class="bi bi-sun-fill"></i>
-                                            <span>{{ $t('admin.global.light') }}</span>
-                                        </div>
-                                        <div class="color-row">
-                                            <label class="color-input-wrap">
-                                                <span>A</span>
-                                                <input type="color" v-model="parameter.bg_color_light"
-                                                    class="form-control form-control-color">
-                                            </label>
-                                            <label class="color-input-wrap">
-                                                <span>B</span>
-                                                <input type="color" v-model="parameter.bg_color2_light"
-                                                    class="form-control form-control-color">
-                                            </label>
-                                        </div>
-                                        <small class="text-secondary color-value">
-                                            {{ parameter.bg_color_light }} - {{ parameter.bg_color2_light }}
-                                        </small>
-                                    </div>
-                                </div>
-
-                                <div class="col-md-6">
-                                    <div class="color-card">
-                                        <div class="color-card-title">
-                                            <i class="bi bi-moon-stars-fill"></i>
-                                            <span>{{ $t('admin.global.dark') }}</span>
-                                        </div>
-                                        <div class="color-row">
-                                            <label class="color-input-wrap">
-                                                <span>A</span>
-                                                <input type="color" v-model="parameter.bg_color_dark"
-                                                    class="form-control form-control-color">
-                                            </label>
-                                            <label class="color-input-wrap">
-                                                <span>B</span>
-                                                <input type="color" v-model="parameter.bg_color2_dark"
-                                                    class="form-control form-control-color">
-                                            </label>
-                                        </div>
-                                        <small class="text-secondary color-value">
-                                            {{ parameter.bg_color_dark }} - {{ parameter.bg_color2_dark }}
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
+            <AdminCard :title="$t('admin.global.bg')" :hint="$t('admin.global.bgHelp')">
+                <div class="adm-form-row">
+                    <div v-for="theme in backgroundThemes" :key="theme.id" class="adm-gradient">
+                        <div class="adm-gradient-preview"
+                            :style="{ background: `linear-gradient(to right, ${parameter[theme.start]}, ${parameter[theme.end]})` }">
+                            <span class="adm-gradient-name">
+                                <i :class="theme.icon" aria-hidden="true"></i>{{ $t(theme.labelKey) }}
+                            </span>
                         </div>
-                    </article>
+                        <div class="adm-swatches">
+                            <label class="adm-swatch">
+                                <input type="color" v-model="parameter[theme.start]">
+                                <span>
+                                    <strong>{{ $t('admin.global.colorStart') }}</strong>
+                                    <code>{{ parameter[theme.start] }}</code>
+                                </span>
+                            </label>
+                            <label class="adm-swatch">
+                                <input type="color" v-model="parameter[theme.end]">
+                                <span>
+                                    <strong>{{ $t('admin.global.colorEnd') }}</strong>
+                                    <code>{{ parameter[theme.end] }}</code>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            </AdminCard>
         </div>
 
-        <div v-else class="card admin-panel shadow-sm">
-            <div class="card-body p-4">
-                <div class="placeholder-glow">
-                    <span class="placeholder col-4 mb-3"></span>
-                    <span class="placeholder col-8 mb-2"></span>
-                    <span class="placeholder col-7 mb-2"></span>
-                    <span class="placeholder col-6"></span>
-                </div>
-            </div>
-        </div>
-    </section>
+        <div v-else class="adm-skeleton" aria-hidden="true"></div>
+    </AdminPage>
 </template>

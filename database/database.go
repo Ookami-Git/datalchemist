@@ -44,6 +44,7 @@ func Init() error {
 		{Name: "ldap_filter", Value: "uid"},
 		{Name: "ldap_user", Value: ""},
 		{Name: "ldap_password", Value: ""},
+		{Name: "ldap_auto_create", Value: "false"},
 		{Name: "defaultview", Value: ""},
 		{Name: "secret_hash", Value: ""},
 		{Name: "secret_salt", Value: generator.String(32)},
@@ -741,6 +742,20 @@ func GroupsGet() (map[uint]models.Groups, error) {
 	}
 
 	return groupsMap, err
+}
+
+// GroupsByUser retourne les groupes dont un utilisateur est membre, par nom.
+func GroupsByUser(uid uint) ([]models.Groups, error) {
+	groups := []models.Groups{}
+	db, err := OpenGorm()
+	if err != nil {
+		return groups, err
+	}
+	err = db.Joins("JOIN roles ON roles.gid = groups.id").
+		Where("roles.user = ?", uid).
+		Group("groups.id").Order("groups.name").
+		Find(&groups).Error
+	return groups, err
 }
 
 func GroupAdd(Group models.Groups) uint {
