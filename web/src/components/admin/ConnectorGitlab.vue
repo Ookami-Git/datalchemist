@@ -8,6 +8,7 @@ import AdminPage from './ui/AdminPage.vue';
 import AdminCard from './ui/AdminCard.vue';
 import AdminDialog from './ui/AdminDialog.vue';
 import AdminSecret from './ui/AdminSecret.vue';
+import AdminTip from './ui/AdminTip.vue';
 import { CONNECTOR_COLORS, TONES } from './ui/tones.js';
 
 const emit = defineEmits(['back']);
@@ -257,10 +258,12 @@ onBeforeUnmount(() => {
                     </div>
                     <div class="adm-form-row">
                         <div class="adm-field">
-                            <label class="adm-label" for="GitlabClientId">{{ $t('admin.connectors.gitlab.form.clientId') }}</label>
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitlabClientId">{{ $t('admin.connectors.gitlab.form.clientId') }}</label>
+                                <AdminTip :text="$t('admin.connectors.gitlab.form.clientIdHelp')" />
+                            </div>
                             <input id="GitlabClientId" type="text" class="adm-input" v-model="form.client_id"
                                 autocomplete="off">
-                            <p class="adm-help">{{ $t('admin.connectors.gitlab.form.clientIdHelp') }}</p>
                         </div>
                         <AdminSecret id="GitlabClientSecret" :label="$t('admin.connectors.gitlab.form.clientSecret')"
                             v-model="clientSecret" v-model:clear="clearSecret"
@@ -269,7 +272,10 @@ onBeforeUnmount(() => {
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.gitlab.form.groups.callback') }}</p>
                     <div class="adm-field">
-                        <label class="adm-label" for="GitlabCallback">{{ $t('admin.connectors.gitlab.form.callback') }}</label>
+                        <div class="adm-with-tip">
+                            <label class="adm-label" for="GitlabCallback">{{ $t('admin.connectors.gitlab.form.callback') }}</label>
+                            <AdminTip :text="$t('admin.connectors.gitlab.form.callbackHelp')" />
+                        </div>
                         <div class="adm-input-group">
                             <input id="GitlabCallback" type="text" class="adm-input adm-mono" :value="callbackUrl"
                                 readonly>
@@ -278,43 +284,50 @@ onBeforeUnmount(() => {
                                 {{ notice === 'copied' ? $t('global.copied') : $t('global.copy') }}
                             </button>
                         </div>
-                        <p class="adm-help">{{ $t('admin.connectors.gitlab.form.callbackHelp') }}</p>
                     </div>
                     <div class="adm-field">
-                        <label class="adm-label" for="GitlabRedirect">{{ $t('admin.connectors.gitlab.form.redirectUrl') }}</label>
+                        <div class="adm-with-tip">
+                            <label class="adm-label" for="GitlabRedirect">{{ $t('admin.connectors.gitlab.form.redirectUrl') }}</label>
+                            <AdminTip :text="$t('admin.connectors.gitlab.form.redirectUrlHelp')" />
+                        </div>
                         <input id="GitlabRedirect" type="url" class="adm-input" v-model="form.redirect_url"
                             :placeholder="$t('admin.connectors.gitlab.form.redirectUrlPlaceholder')">
-                        <p class="adm-help">{{ $t('admin.connectors.gitlab.form.redirectUrlHelp') }}</p>
                     </div>
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.gitlab.form.groups.groups') }}</p>
                     <div class="adm-field">
-                        <label class="adm-switch">
-                            <input type="checkbox" role="switch" v-model="form.use_api">
-                            <span class="adm-switch-track"></span>
-                            <span class="adm-switch-label">{{ $t('admin.connectors.gitlab.form.useApi') }}</span>
-                        </label>
-                        <p class="adm-help">{{ $t('admin.connectors.gitlab.form.useApiHelp') }}</p>
+                        <!-- Le (?) reste hors du <label> : un clic dessus ne bascule pas l'interrupteur. -->
+                        <div class="adm-with-tip">
+                            <label class="adm-switch">
+                                <input type="checkbox" role="switch" v-model="form.use_api">
+                                <span class="adm-switch-track"></span>
+                                <span class="adm-switch-label">{{ $t('admin.connectors.gitlab.form.useApi') }}</span>
+                            </label>
+                            <AdminTip :text="$t('admin.connectors.gitlab.form.useApiHelp')" />
+                        </div>
                     </div>
                     <div class="adm-field">
-                        <label class="adm-label" for="GitlabLevel">{{ $t('admin.connectors.gitlab.form.minAccessLevel') }}</label>
+                        <div class="adm-with-tip">
+                            <label class="adm-label" for="GitlabLevel">{{ $t('admin.connectors.gitlab.form.minAccessLevel') }}</label>
+                            <AdminTip v-if="!form.use_api" :text="$t('admin.connectors.gitlab.form.minAccessLevelClaims')" />
+                        </div>
                         <select id="GitlabLevel" class="adm-input" v-model="form.min_access_level">
                             <option v-for="level in ACCESS_LEVELS" :key="level" :value="level">
                                 {{ $t(`admin.connectors.gitlab.levels.${level}`) }}
                             </option>
                         </select>
-                        <p v-if="!form.use_api" class="adm-help">
-                            {{ $t('admin.connectors.gitlab.form.minAccessLevelClaims') }}
-                        </p>
                     </div>
 
                     <div class="adm-field">
-                        <label class="adm-switch">
-                            <input type="checkbox" role="switch" v-model="form.auto_create">
-                            <span class="adm-switch-track"></span>
-                            <span class="adm-switch-label">{{ $t('admin.connectors.gitlab.form.autoCreate') }}</span>
-                        </label>
-                        <p class="adm-help">{{ $t('admin.connectors.gitlab.form.autoCreateHelp') }}</p>
+                        <!-- Le (?) reste hors du <label> : un clic dessus ne bascule pas l'interrupteur. -->
+                        <div class="adm-with-tip">
+                            <label class="adm-switch">
+                                <input type="checkbox" role="switch" v-model="form.auto_create">
+                                <span class="adm-switch-track"></span>
+                                <span class="adm-switch-label">{{ $t('admin.connectors.gitlab.form.autoCreate') }}</span>
+                            </label>
+                            <AdminTip :text="$t('admin.connectors.gitlab.form.autoCreateHelp')" />
+                        </div>
                     </div>
 
                     <p class="adm-note" :style="{ '--adm-c': TONES.info }">

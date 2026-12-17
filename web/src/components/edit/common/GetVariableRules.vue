@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { GET_RULE_TYPES, normalizeGetRules, withGetRule } from '@/utils/getVariables.js';
+import AdminTip from '@/components/admin/ui/AdminTip.vue';
 
 // Règles de contrôle des variables GET d'une source. Facultatives : une
 // variable sans type choisi n'est pas contrôlée par le serveur.
@@ -29,8 +30,8 @@ function update(name, patch) {
   <div v-if="variableNames.length" class="adm-stack is-tight get-variable-rules">
     <p class="adm-subtitle">
       <i class="bi bi-shield-check" aria-hidden="true"></i>{{ $t('getVariables.rules.title') }}
+      <AdminTip :text="$t('getVariables.rules.help')" />
     </p>
-    <p class="adm-help">{{ $t('getVariables.rules.help') }}</p>
 
     <div v-for="name in variableNames" :key="name" class="get-variable-rule">
       <div class="adm-field">
@@ -66,21 +67,27 @@ function update(name, patch) {
             </div>
           </div>
           <div class="adm-field">
-            <label class="adm-label" :for="`${inputIdPrefix}-${name}-pattern`">{{ $t('getVariables.rules.pattern') }}</label>
+            <div class="adm-with-tip">
+              <label class="adm-label" :for="`${inputIdPrefix}-${name}-pattern`">{{ $t('getVariables.rules.pattern') }}</label>
+              <AdminTip :text="$t('getVariables.rules.pattern_help')" />
+            </div>
             <input :id="`${inputIdPrefix}-${name}-pattern`" class="adm-input adm-mono" type="text" placeholder="[a-z0-9-]+"
               autocomplete="off" spellcheck="false" :value="ruleOf(name).pattern ?? ''"
               @change="update(name, { pattern: $event.target.value })">
-            <p class="adm-help">{{ $t('getVariables.rules.pattern_help') }}</p>
           </div>
         </template>
 
         <div v-if="ruleOf(name).type === 'enum'" class="adm-field">
-          <label class="adm-label" :for="`${inputIdPrefix}-${name}-values`">{{ $t('getVariables.rules.values') }}</label>
+          <div class="adm-with-tip">
+            <label class="adm-label" :for="`${inputIdPrefix}-${name}-values`">{{ $t('getVariables.rules.values') }}</label>
+            <AdminTip :text="$t('getVariables.rules.values_help')" />
+          </div>
           <input :id="`${inputIdPrefix}-${name}-values`" class="adm-input adm-mono" type="text" placeholder="nom, date"
             autocomplete="off" spellcheck="false" :value="(ruleOf(name).values || []).join(', ')"
             @change="update(name, { values: $event.target.value })">
-          <p class="adm-help" :class="{ 'get-variable-rule-warning': !(ruleOf(name).values || []).length }">
-            {{ $t((ruleOf(name).values || []).length ? 'getVariables.rules.values_help' : 'getVariables.rules.values_missing') }}
+          <!-- Erreur de saisie : elle reste visible, ce n'est pas une aide. -->
+          <p v-if="!(ruleOf(name).values || []).length" class="adm-help get-variable-rule-warning">
+            {{ $t('getVariables.rules.values_missing') }}
           </p>
         </div>
 
@@ -93,12 +100,15 @@ function update(name, patch) {
       </template>
     </div>
 
-    <label class="adm-switch">
-      <input type="checkbox" role="switch" :checked="strict" @change="emit('update:strict', $event.target.checked)">
-      <span class="adm-switch-track"></span>
-      <span class="adm-switch-label">{{ $t('getVariables.rules.strict') }}</span>
-    </label>
-    <p class="adm-help">{{ $t('getVariables.rules.strict_help') }}</p>
+    <!-- Le (?) reste hors du <label> : un clic dessus ne bascule pas l'interrupteur. -->
+    <div class="adm-with-tip">
+      <label class="adm-switch">
+        <input type="checkbox" role="switch" :checked="strict" @change="emit('update:strict', $event.target.checked)">
+        <span class="adm-switch-track"></span>
+        <span class="adm-switch-label">{{ $t('getVariables.rules.strict') }}</span>
+      </label>
+      <AdminTip :text="$t('getVariables.rules.strict_help')" />
+    </div>
   </div>
 </template>
 

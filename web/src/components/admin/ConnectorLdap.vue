@@ -6,6 +6,7 @@ import { computed, inject, onMounted, ref } from 'vue';
 import axios from 'axios';
 import AdminPage from './ui/AdminPage.vue';
 import AdminCard from './ui/AdminCard.vue';
+import AdminTip from './ui/AdminTip.vue';
 import { CONNECTOR_COLORS, TONES } from './ui/tones.js';
 
 const emit = defineEmits(['back']);
@@ -207,7 +208,10 @@ onMounted(fetchAll);
                         </div>
                     </div>
 
-                    <p class="adm-subtitle">{{ $t('admin.connectors.ldap.status.bind') }}</p>
+                    <p class="adm-subtitle">
+                        {{ $t('admin.connectors.ldap.status.bind') }}
+                        <AdminTip :text="$t('admin.connectors.ldap.form.bindHelp')" />
+                    </p>
                     <div class="adm-form-row">
                         <div class="adm-field">
                             <label class="adm-label" for="ldap-user">{{ $t('admin.connectors.ldap.form.user') }}</label>
@@ -219,15 +223,17 @@ onMounted(fetchAll);
                                 autocomplete="new-password">
                         </div>
                     </div>
-                    <p class="adm-help">{{ $t('admin.connectors.ldap.form.bindHelp') }}</p>
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.ldap.form.groups.groups') }}</p>
-                    <label class="adm-switch">
-                        <input type="checkbox" role="switch" v-model="form.auto_create">
-                        <span class="adm-switch-track"></span>
-                        <span class="adm-switch-label">{{ $t('admin.connectors.ldap.form.autoCreate') }}</span>
-                    </label>
-                    <p class="adm-help">{{ $t('admin.connectors.ldap.form.autoCreateHelp') }}</p>
+                    <!-- Le (?) reste hors du <label> : un clic dessus ne bascule pas l'interrupteur. -->
+                    <div class="adm-with-tip">
+                        <label class="adm-switch">
+                            <input type="checkbox" role="switch" v-model="form.auto_create">
+                            <span class="adm-switch-track"></span>
+                            <span class="adm-switch-label">{{ $t('admin.connectors.ldap.form.autoCreate') }}</span>
+                        </label>
+                        <AdminTip :text="$t('admin.connectors.ldap.form.autoCreateHelp')" />
+                    </div>
 
                     <p v-if="testResult" class="adm-note"
                         :style="{ '--adm-c': testResult.reachable ? (testResult.base_dn_found ? TONES.ok : TONES.warn) : TONES.danger }">

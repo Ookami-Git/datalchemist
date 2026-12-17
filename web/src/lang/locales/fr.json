@@ -697,6 +697,7 @@
     "title": "Valeurs par défaut des variables GET",
     "help": "Ces valeurs servent uniquement aux aperçus et aux éditeurs.",
     "source_title": "Variables GET de la source",
+    "defaults_title": "Valeurs par défaut",
     "source_help": "Valeurs sauvegardées avec la source et utilisées par défaut dans les aperçus et les éditeurs.",
     "default_placeholder": "Valeur par défaut",
     "rules": {
@@ -955,6 +956,8 @@
       "content": "Contenu"
     },
     "loop": "Boucle",
+    "tab_get": "Variables GET",
+    "side_tabs": "Réglages complémentaires de la source",
     "loopinfo": "Plus d'informations",
     "loop_help_1": "Dans la boucle, la valeur de chaque ligne est accessible avec {token}.",
     "loop_help_2": "Par exemple, si la source de la boucle renvoie les champs {id} et {name}, utilisez {idToken} et {nameToken} dans les autres champs."

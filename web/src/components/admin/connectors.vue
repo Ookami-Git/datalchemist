@@ -8,6 +8,7 @@ import AdminPage from './ui/AdminPage.vue';
 import AdminCard from './ui/AdminCard.vue';
 import AdminDialog from './ui/AdminDialog.vue';
 import AdminSecret from './ui/AdminSecret.vue';
+import AdminTip from './ui/AdminTip.vue';
 import { SECTIONS } from './ui/sections.js';
 import { CONNECTOR_COLORS, TONES } from './ui/tones.js';
 
@@ -575,20 +576,24 @@ onBeforeUnmount(() => {
                                 :disabled="!available" placeholder="main">
                         </div>
                         <div class="adm-field">
-                            <label class="adm-label" for="GitDirectory">{{ $t('admin.connectors.git.form.directory') }}</label>
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitDirectory">{{ $t('admin.connectors.git.form.directory') }}</label>
+                                <AdminTip :text="$t('admin.connectors.git.form.directoryHelp')" />
+                            </div>
                             <input id="GitDirectory" type="text" class="adm-input" v-model="form.directory"
                                 :disabled="!available" placeholder="datalchemist">
-                            <p class="adm-help">{{ $t('admin.connectors.git.form.directoryHelp') }}</p>
                         </div>
                     </div>
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.auth') }}</p>
                     <div class="adm-form-row">
                         <div class="adm-field">
-                            <label class="adm-label" for="GitUsername">{{ $t('admin.connectors.git.form.username') }}</label>
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitUsername">{{ $t('admin.connectors.git.form.username') }}</label>
+                                <AdminTip :text="$t('admin.connectors.git.form.usernameHelp')" />
+                            </div>
                             <input id="GitUsername" type="text" class="adm-input" v-model="form.username"
                                 :disabled="!available" placeholder="git" autocomplete="off">
-                            <p class="adm-help">{{ $t('admin.connectors.git.form.usernameHelp') }}</p>
                         </div>
                         <AdminSecret id="GitToken" :label="$t('admin.connectors.git.form.token')"
                             v-model="credentials.token" v-model:clear="clear.token"

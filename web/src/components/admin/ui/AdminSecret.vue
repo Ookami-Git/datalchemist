@@ -2,6 +2,8 @@
 // Champ d'un secret que le serveur ne renvoie jamais : seule sa présence est
 // connue. Vide, il laisse le secret en place ; « Effacer » demande sa
 // suppression à l'enregistrement.
+import AdminTip from './AdminTip.vue';
+
 defineProps({
     id: { type: String, required: true },
     label: { type: String, required: true },
@@ -18,7 +20,10 @@ const clear = defineModel('clear', { type: Boolean, default: false });
 <template>
     <div class="adm-field">
         <div class="adm-label-row">
-            <label class="adm-label" :for="id">{{ label }}</label>
+            <span class="adm-with-tip">
+                <label class="adm-label" :for="id">{{ label }}</label>
+                <AdminTip v-if="help" :text="help" />
+            </span>
             <span class="adm-state" :class="{ 'is-set': isSet && !clear }">
                 {{ isSet && !clear ? $t('admin.connectors.git.form.set') : $t('admin.connectors.git.form.notSet') }}
             </span>
@@ -32,8 +37,9 @@ const clear = defineModel('clear', { type: Boolean, default: false });
                 <i class="bi bi-eraser"></i>
             </button>
         </div>
-        <p v-if="help || $slots.help" class="adm-help">
-            <slot name="help">{{ help }}</slot>
+        <!-- Une aide riche (liens, code) ne tient pas dans une bulle : elle reste sous le champ. -->
+        <p v-if="$slots.help" class="adm-help">
+            <slot name="help" />
         </p>
     </div>
 </template>

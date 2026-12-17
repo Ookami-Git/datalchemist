@@ -697,6 +697,7 @@
     "title": "Default GET variable values",
     "help": "These values are only used in previews and editors.",
     "source_title": "Source GET variables",
+    "defaults_title": "Default values",
     "source_help": "Values saved with the source and used by default in previews and editors.",
     "default_placeholder": "Default value",
     "rules": {
@@ -955,6 +956,8 @@
       "content": "Content"
     },
     "loop": "Loop",
+    "tab_get": "GET variables",
+    "side_tabs": "Additional source settings",
     "loopinfo": "More information",
     "loop_help_1": "In the loop, the value of each row is available with {token}.",
     "loop_help_2": "For example, if the loop source returns the fields {id} and {name}, use {idToken} and {nameToken} in the other fields."

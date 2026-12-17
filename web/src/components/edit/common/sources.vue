@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, inject, onMounted } from "vue";
+import { computed, ref, inject, onMounted, watch } from "vue";
 import axios from 'axios';
 import { useI18n } from 'vue-i18n';
 import SourcePreviewModal from './SourcePreviewModal.vue';
@@ -11,9 +11,11 @@ const props = defineProps({
   parentId: [String, Number],
   // L'écran sait insérer un jeton au curseur de son éditeur.
   canInsert: { type: Boolean, default: false },
+  // Sans carte ni en-tête, pour s'insérer dans un onglet de l'écran parent.
+  bare: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['source-change', 'insert']);
+const emit = defineEmits(['source-change', 'insert', 'count']);
 
 // Mêmes icônes que la liste des sources de l'accueil d'édition.
 const SOURCE_ICONS = {
@@ -61,6 +63,8 @@ const sourceDetails = ref({});
 
 const hasAvailableSources = computed(() => availableSources.value.length > 0);
 const hasActiveSources = computed(() => activeSources.value.length > 0);
+// Le parent affiche l'effectif sur son onglet quand le titre est masqué.
+watch(() => activeSources.value.length, (count) => emit('count', count), { immediate: true });
 const previewSourceConfig = computed(() => getSourceDetail(previewSourceId.value)?.config || null);
 
 const sortById = (list) => list.sort((a, b) => a.id - b.id);
@@ -332,8 +336,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="adm-card edit-item-sources-card">
-    <header class="adm-card-head">
+  <component :is="bare ? 'div' : 'section'" :class="{ 'adm-card edit-item-sources-card': !bare }">
+    <header v-if="!bare" class="adm-card-head">
       <div>
         <h2 class="adm-card-title">
           {{ $t('edit.sources') }}
@@ -348,7 +352,7 @@ onMounted(async () => {
       </div>
     </header>
 
-    <div class="adm-card-body is-flush">
+    <div :class="{ 'adm-card-body is-flush': !bare }">
       <p v-if="!hasActiveSources" class="lsrc-empty">{{ $t('edit.linked_sources.none') }}</p>
 
       <ul v-else class="lsrc-list">
@@ -435,7 +439,7 @@ onMounted(async () => {
         </select>
       </div>
     </div>
-  </section>
+  </component>
   <SourcePreviewModal
     :show="isPreviewOpen"
     :sourceId="previewSourceId"

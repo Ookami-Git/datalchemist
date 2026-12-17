@@ -14,6 +14,7 @@ import GetVariableRules from './common/GetVariableRules.vue';
 import HelpDrawer from './common/HelpDrawer.vue';
 import AdminPage from '@/components/admin/ui/AdminPage.vue';
 import AdminCard from '@/components/admin/ui/AdminCard.vue';
+import AdminTip from '@/components/admin/ui/AdminTip.vue';
 import EditTitle from './common/EditTitle.vue';
 import EditSaveBar from './common/EditSaveBar.vue';
 import { TONES } from '@/components/admin/ui/tones.js';
@@ -118,6 +119,21 @@ const ruleGetVariables = computed(() => getRuleVariableNames(
   detectedGetVariables.value,
   JsonSource.value.getRules
 ));
+// Colonne de droite en onglets : sources liées, boucle, variables GET.
+const sideTab = ref('sources');
+const linkedSourcesCount = ref(0);
+const hasLoop = computed(() => String(JsonSource.value.loop || '').trim() !== '');
+const sideTabs = computed(() => [
+  { id: 'sources', icon: 'bi bi-diagram-3-fill', labelKey: 'edit.sources', count: linkedSourcesCount.value },
+  { id: 'loop', icon: 'bi bi-arrow-repeat', labelKey: 'editsource.loop', active: hasLoop.value },
+  ...(ruleGetVariables.value.length
+    ? [{ id: 'get', icon: 'bi bi-sliders', labelKey: 'editsource.tab_get', count: ruleGetVariables.value.length }]
+    : []),
+]);
+// L'onglet GET disparaît quand la source n'a plus de variable.
+watch(sideTabs, (tabs) => {
+  if (!tabs.some((tab) => tab.id === sideTab.value)) sideTab.value = 'sources';
+});
 const sourceGetDefaults = computed(() => valuesForGetVariables(
   detectedGetVariables.value,
   JsonSource.value.getDefaults || {}
@@ -372,20 +388,28 @@ onMounted(async () => {
           </div>
         </AdminCard>
 
-        <div class="adm-stack">
-          <AdminCard v-if="ruleGetVariables.length" :title="$t('getVariables.source_title')"
-            :hint="$t('getVariables.source_help')">
-            <div class="adm-stack">
-              <GetVariablesConfig bare :model-value="sourceGetDefaults" :variable-names="detectedGetVariables"
-                input-id-prefix="source-get-default" @update:model-value="updateSourceGetDefaults" />
-              <GetVariableRules :model-value="JsonSource.getRules || {}" :strict="JsonSource.getStrict === true"
-                :variable-names="ruleGetVariables" :used-names="detectedGetVariables"
-                input-id-prefix="source-get-rule" @update:model-value="updateSourceGetRules"
-                @update:strict="updateSourceGetStrict" />
+        <section class="adm-card admin-edit-source-side">
+          <header class="adm-card-head">
+            <div class="adm-filters is-even admin-edit-source-side-tabs" role="tablist"
+              :aria-label="$t('editsource.side_tabs')">
+              <button v-for="tab in sideTabs" :id="`source-side-tab-${tab.id}`" :key="tab.id" type="button"
+                role="tab" :class="{ 'is-active': sideTab === tab.id }" :aria-selected="sideTab === tab.id"
+                :aria-controls="`source-side-panel-${tab.id}`" @click="sideTab = tab.id">
+                <i :class="tab.icon" aria-hidden="true"></i>{{ $t(tab.labelKey) }}
+                <span v-if="tab.count !== undefined" class="adm-count">{{ tab.count }}</span>
+                <span v-else-if="tab.active" class="admin-edit-source-side-dot" aria-hidden="true"></span>
+              </button>
             </div>
-          </AdminCard>
+          </header>
 
-          <AdminCard :title="$t('editsource.loop')">
+          <div v-show="sideTab === 'sources'" id="source-side-panel-sources" class="adm-card-body is-flush"
+            role="tabpanel" aria-labelledby="source-side-tab-sources">
+            <sources bare :typeSource="typeSource" :parentId="route.params.sourceid"
+              @count="linkedSourcesCount = $event" />
+          </div>
+
+          <div v-show="sideTab === 'loop'" id="source-side-panel-loop" class="adm-card-body" role="tabpanel"
+            aria-labelledby="source-side-tab-loop">
             <div class="adm-stack is-tight">
               <input id="InputLoop" v-model="JsonSource.loop" type="text" class="adm-input adm-mono"
                 :aria-label="$t('editsource.loop')" autocomplete="off" spellcheck="false">
@@ -405,10 +429,24 @@ onMounted(async () => {
                 </i18n-t>
               </div>
             </div>
-          </AdminCard>
+          </div>
 
-          <sources :typeSource="typeSource" :parentId="route.params.sourceid" />
-        </div>
+          <div v-if="ruleGetVariables.length" v-show="sideTab === 'get'" id="source-side-panel-get"
+            class="adm-card-body" role="tabpanel" aria-labelledby="source-side-tab-get">
+            <div class="adm-stack">
+              <p class="adm-subtitle">
+                <i class="bi bi-braces" aria-hidden="true"></i>{{ $t('getVariables.defaults_title') }}
+                <AdminTip :text="$t('getVariables.source_help')" />
+              </p>
+              <GetVariablesConfig bare :model-value="sourceGetDefaults" :variable-names="detectedGetVariables"
+                input-id-prefix="source-get-default" @update:model-value="updateSourceGetDefaults" />
+              <GetVariableRules :model-value="JsonSource.getRules || {}" :strict="JsonSource.getStrict === true"
+                :variable-names="ruleGetVariables" :used-names="detectedGetVariables"
+                input-id-prefix="source-get-rule" @update:model-value="updateSourceGetRules"
+                @update:strict="updateSourceGetStrict" />
+            </div>
+          </div>
+        </section>
       </div>
     </AdminPage>
   </section>
@@ -422,3 +460,25 @@ onMounted(async () => {
     @close="isPreviewOpen = false"
   />
 </template>
+
+<style scoped>
+/* La colonne de droite reste en haut quand l'éditeur principal est long. */
+.admin-edit-source-side {
+  align-self: start;
+}
+
+/* Largeur selon le libellé : « Variables GET » déborde d'un tiers de colonne. */
+.adm-filters.is-even.admin-edit-source-side-tabs {
+  width: 100%;
+  grid-auto-columns: auto;
+}
+
+/* Signale un onglet renseigné qui n'a pas d'effectif à afficher. */
+.admin-edit-source-side-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+</style>
