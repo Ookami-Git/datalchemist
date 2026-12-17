@@ -115,7 +115,9 @@ const tabs = computed(() => Object.keys(KINDS)
   .filter((kind) => kind !== 'secrets' || showSecretsTab.value)
   .map((kind) => ({ id: kind, ...KINDS[kind], count: toArray(collections[kind].value).length })));
 
-const activeTab = ref(KINDS[route.query.tab] ? route.query.tab : 'sources');
+// Seules les clés propres de KINDS sont admises : `?tab=constructor` ou
+// `?tab=__proto__` passeraient un simple test de présence.
+const activeTab = ref(Object.hasOwn(KINDS, route.query.tab) ? route.query.tab : 'sources');
 const activeKind = computed(() => KINDS[activeTab.value]);
 const searchQuery = ref('');
 const selectedSourceType = ref('all');
