@@ -1,0 +1,20 @@
+// Îlots déclarés dans les templates Nunjucks des items (Vue Flow, ECharts) et
+// diagrammes Mermaid : leur conteneur porte d'abord la configuration en clair,
+// le temps que la lib soit chargée puis montée. On la masque jusque-là.
+//
+// `font-size: 0` plutôt que `display: none` : le conteneur garde sa largeur, que
+// l'îlot mesure au montage, et son `textContent`, qu'il lit. L'attribut
+// `*-mounted` est aussi posé en cas d'erreur, donc le message reste visible.
+[data-vueflow]:not([data-vueflow-mounted]),
+[data-echarts]:not([data-echarts-mounted]) {
+  font-size: 0;
+  color: transparent;
+  // Évite que la carte s'écrase à zéro avant de prendre la hauteur du rendu.
+  min-height: 120px;
+}
+
+// Mermaid a besoin d'une boîte mise en page pour mesurer son rendu : on ne
+// masque donc que le tracé, pas la boîte.
+pre.mermaid:not([data-processed]) {
+  visibility: hidden;
+}
