@@ -362,6 +362,9 @@ The LDAP connector (**Settings › Connectors**) can also feed local groups, the
 - GET variables:
   - `{{ get.foo }}` returns array (if multiple values)
   - `{{ get.foo[0] }}` returns first value
+- GET variables come from the URL, so any viewer chooses them. Two optional protections (see the API guide for details):
+  - `getRules` in the source definition validates a variable before rendering (`string`, `int`, `number`, `bool`, `enum`, with `required`, `min`/`max`, `minLength`/`maxLength`, `pattern`, `values`); an invalid value makes the source fail. `"getStrict": true` hides undeclared variables from the source.
+  - `{{ get.foo[0] | param }}` in the SQL query of a database source binds the value as a query parameter instead of inserting it (no surrounding quotes).
 
 Example:
 
@@ -369,6 +372,14 @@ Example:
 {{ sid.s1.foo }}
 {{ sn.srcFoo.foo }}
 {{ get.foo[0] }}
+```
+
+```json
+{
+  "src": "database", "type": "sqlite", "path": "data/app.sqlite",
+  "query": "SELECT * FROM people WHERE name = {{ get.name[0] | param }} LIMIT {{ get.limit | first | d('20', true) }}",
+  "getRules": { "limit": { "type": "int", "min": 1, "max": 200 } }
+}
 ```
 
 ## 🎨 Frontend

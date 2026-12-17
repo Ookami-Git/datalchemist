@@ -276,14 +276,26 @@ func loadSource(node Node, data map[string]interface{}, tracker *progress.Tracke
 	tracker.Start(source.Name, source.ID)
 	defer tracker.Done(source.Name)
 
+	// Règles GET de la source : appliquées avant tout rendu, sur le contexte
+	// propre à cette source (data est une copie, voir runNode).
+	rules, err := parseGetRules(daSource)
+	if err == nil && rules.active() {
+		data["get"], err = applyGetRules(data["get"], rules)
+	}
+	if err != nil {
+		log.Print("ERROR utils: source ", source.Name, ": ", err)
+		tracker.Fail(source.Name, source.ID, err.Error())
+		return nil
+	}
+
 	loopPath, hasLoop := daSource["loop"].(string)
 	if !hasLoop || loopPath == "" {
 		// SANS BOUCLE
-		rendered, ok := RenderAllStrings(daSource, data).(map[string]interface{})
-		if !ok {
-			return nil
+		rendered, err := renderSource(daSource, data)
+		var value interface{}
+		if err == nil {
+			value, err = GetSourceContent(rendered)
 		}
-		value, err := GetSourceContent(rendered)
 		if err != nil {
 			log.Print("ERROR utils: source ", source.Name, ": ", err)
 			tracker.Fail(source.Name, source.ID, err.Error())
@@ -357,11 +369,10 @@ func loopIteration(daSource map[string]interface{}, data map[string]interface{},
 
 	context := copyDataForGoroutine(data)
 	context["item"] = item
-	rendered, ok := RenderAllStrings(daSource, context).(map[string]interface{})
-	if !ok {
-		return nil
+	rendered, err := renderSource(daSource, context)
+	if err == nil {
+		content, err = GetSourceContent(rendered)
 	}
-	content, err := GetSourceContent(rendered)
 	if err != nil {
 		log.Print("ERROR utils: source ", source.Name, " loop item ", key, ": ", err)
 		tracker.LoopFail(source.Name, key, err.Error())

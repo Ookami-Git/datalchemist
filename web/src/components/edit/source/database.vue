@@ -69,6 +69,9 @@ watch(activeTheme, (theme) => {
         <Codemirror v-model:value="source.query" :options="cmOptions" height="100%" placeholder="SELECT * FROM table..."
           @change="change" />
       </div>
+      <p class="adm-help">
+        {{ $t('editsource.database.param_hint') }} <code v-pre>{{ get.name[0] | param }}</code>
+      </p>
     </div>
   </div>
 </template>

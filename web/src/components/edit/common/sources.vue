@@ -101,7 +101,8 @@ async function loadSourceDetail(source) {
     const config = payload.json ? JSON.parse(payload.json) : {};
     const getVariables = extractGetVariableNames({
       ...config,
-      getDefaults: undefined
+      getDefaults: undefined,
+      getRules: undefined
     });
 
     setSourceDetail(source.id, {

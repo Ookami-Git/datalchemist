@@ -16,6 +16,7 @@ const variables = [
   { name: 'var.global', code: '{{ var.global.varname }}', descKey: 'templateVariables.var', scopeKey: 'templateVariables.scope.template_variables', contexts: ['item'] },
   { name: 'var.loop', code: '{{ var.loop.varname }}', descKey: 'templateVariables.var_loop', scopeKey: 'templateVariables.scope.object_loop', contexts: ['item'] },
   { name: 'secret', code: '{{ secret.my_secret | secret }}', descKey: 'templateVariables.secret', scopeKey: 'templateVariables.scope.sources_only', contexts: ['source'] },
+  { name: 'param', code: '{{ get.foo[0] | param }}', descKey: 'templateVariables.param', scopeKey: 'templateVariables.scope.source_query', contexts: ['source'] },
   { name: 'item', code: '{{ item.foo }}', descKey: 'templateVariables.source_item', scopeKey: 'templateVariables.scope.source_loop', contexts: ['source'] },
   { name: 'value', code: '{{ value }}', descKey: 'templateVariables.value', scopeKey: 'templateVariables.scope.object_loop', contexts: ['item'] },
   { name: 'key', code: '{{ key }}', descKey: 'templateVariables.key', scopeKey: 'templateVariables.scope.object_loop', contexts: ['item'] },

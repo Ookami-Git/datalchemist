@@ -676,6 +676,7 @@
       "items_sources": "Items / sources",
       "sources_only": "Sources",
       "source_loop": "Source loop",
+      "source_query": "SQL query",
       "object_loop": "Item loop",
       "template_variables": "Template variables"
     },
@@ -685,6 +686,7 @@
     "var": "Accesses global computed variables configured in the visual template.",
     "var_loop": "Accesses computed variables inside the current visual template loop.",
     "secret": "Accesses an encrypted secret in a source template. The secret filter decrypts the value on the backend.",
+    "param": "In the query of a database source, binds the value to the query instead of inserting it: it can no longer be interpreted as SQL. Do not wrap it in quotes. A list yields one placeholder per item, for an IN (...).",
     "source_item": "Only available in a source with a loop. Represents the current element from the iterated collection.",
     "value": "In an item template loop, contains the current value.",
     "key": "In an item template loop, contains the index or key for the current value.",
@@ -696,7 +698,33 @@
     "help": "These values are only used in previews and editors.",
     "source_title": "Source GET variables",
     "source_help": "Values saved with the source and used by default in previews and editors.",
-    "default_placeholder": "Default value"
+    "default_placeholder": "Default value",
+    "rules": {
+      "title": "Value checks",
+      "help": "Optional. A value that breaks its rule makes the source fail, instead of being inserted into the query, URL or path.",
+      "type": "Expected type",
+      "types": {
+        "none": "No check",
+        "string": "Text",
+        "int": "Integer",
+        "number": "Number",
+        "bool": "Boolean",
+        "enum": "List of values"
+      },
+      "required": "Required",
+      "min": "Minimum",
+      "max": "Maximum",
+      "minLength": "Min. length",
+      "maxLength": "Max. length",
+      "pattern": "Pattern (regular expression)",
+      "pattern_help": "The pattern must match the whole value.",
+      "values": "Allowed values",
+      "values_help": "Comma separated.",
+      "values_missing": "Enter at least one value, comma separated: without values, the source fails.",
+      "strict": "Ignore unchecked variables",
+      "strict_help": "The source only receives the variables that have a rule; other URL parameters are hidden from it.",
+      "unused": "not used in the source"
+    }
   },
   "edititem": {
     "header": "Item",
@@ -891,7 +919,8 @@
     "database": {
       "connection": "Database connection string",
       "helper": "Connection string example:",
-      "query": "SQL query"
+      "query": "SQL query",
+      "param_hint": "For a value coming from the URL or from another source, bind it to the query instead of inserting it, without surrounding quotes:"
     },
     "file": {
       "path": "Path",

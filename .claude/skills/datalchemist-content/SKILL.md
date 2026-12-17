@@ -185,6 +185,8 @@ Puis attendre le cycle (ou le déclencher) et vérifier `last_pulled` et l'absen
 | `loop` | Vide, ou un chemin de données à itérer (voir plus bas). |
 | `parameters` | Options par type. Seul `parameters.url` existe ; les clés des autres `src` sont supprimées à l'enregistrement. |
 | `getDefaults` | Valeurs par défaut des variables `get.*`, utilisées par l'aperçu de l'éditeur seulement (le serveur les ignore). |
+| `getRules` | Facultatif. Règles de contrôle des variables `get.*`, appliquées par le serveur avant le rendu (voir *Sécuriser les variables `get`*). |
+| `getStrict` | Facultatif. `true` : la source ne reçoit que les variables déclarées dans `getRules`. |
 
 `parameters.url` : `method` (`GET`/`POST`), `data` (corps pour POST), `headers` (liste de `{key, value}`), `authentication` (`{enabled, user, password}`, Basic), `skipverify` (ignore le certificat TLS), `proxy`, `aws_auth` (`{enabled, access_key, secret_key, region, service}`, signature AWS v4).
 
@@ -204,8 +206,52 @@ Toutes les chaînes de `config.json` sont rendues avant récupération (`utils.R
 | `get.<nom>` | `{{ get.client[0] }}` | paramètres d'URL de la vue ; c'est un **tableau** (`| d(…)` pour une valeur par défaut) |
 | `item` | `{{ item }}` | l'élément courant, dans une boucle uniquement |
 | `secret.<nom>` | `{{ secret.mon_token | secret }}` | sources **seulement** ; le filtre `secret` déchiffre côté serveur |
+| filtre `param` | `{{ get.nom[0] | param }}` | requête d'une source `database` **seulement** ; lie la valeur au lieu de l'insérer |
 
 Une source ne voit que les sources listées dans `requires` de son `source.json` — et leurs propres dépendances, chargées avant. Pas de dépendance circulaire : l'arête serait ignorée avec un avertissement dans les logs.
+
+### Sécuriser les variables `get`
+
+Une valeur `get.*` vient de l'URL : n'importe quel visiteur de la vue la choisit. Insérée telle quelle, elle peut changer le sens d'une requête SQL, d'une URL ou d'un chemin de fichier. Deux protections existent, facultatives et cumulables ; **les utiliser dans toute nouvelle source qui consomme `get.*`**.
+
+**1. `getRules` : contrôler la valeur avant le rendu.** Une valeur qui ne respecte pas sa règle fait échouer la source (`get.page: expected an integer` dans `/debug`), sans rien exécuter.
+
+```json
+{
+  "src": "database", "type": "postgres", "path": "…",
+  "query": "SELECT * FROM commandes WHERE client = {{ get.client[0] | param }} ORDER BY {{ get.tri | first | d('date', true) }} LIMIT {{ get.page | first | d('20', true) }}",
+  "getRules": {
+    "client": { "type": "string", "required": true, "maxLength": 50 },
+    "tri":    { "type": "enum", "values": ["date", "montant"] },
+    "page":   { "type": "int", "min": 1, "max": 200 }
+  },
+  "getStrict": true
+}
+```
+
+| Type | Contraintes | Valeur acceptée |
+| --- | --- | --- |
+| `string` (défaut) | `minLength`, `maxLength`, `pattern` | texte ; `pattern` est une expression régulière (RE2) qui doit couvrir **toute** la valeur |
+| `int` | `min`, `max` | entier, réécrit sous forme canonique (`007` → `7`) |
+| `number` | `min`, `max` | nombre décimal fini |
+| `bool` | — | `true`, `false`, `1` ou `0` |
+| `enum` | `values` (obligatoire) | une des valeurs listées, à l'identique |
+
+- `required: true` refuse l'absence ; sinon une variable absente ou vide n'est pas contrôlée : prévoir une valeur par défaut avec `{{ get.page | first | d('20', true) }}` (`get.page[0]` échoue quand la variable est absente de l'URL).
+- Une variable déclarée n'accepte qu'**une** valeur : `?x=1&x=2` est refusé. Elle reste un tableau : `{{ get.x[0] }}`.
+- Une variable sans règle passe telle quelle, sauf avec `"getStrict": true`, qui masque à la source toute variable non déclarée.
+- Une règle mal formée (type inconnu, motif invalide, `enum` sans `values`) fait échouer la source.
+- Les règles sont propres à la source : les autres sources de la vue et le template de l'objet reçoivent toujours les paramètres d'origine.
+
+**2. `| param` : lier la valeur à la requête SQL.** Dans la `query` d'une source `database`, `{{ valeur | param }}` écrit un marqueur (`?`, ou `$1` pour postgres) et transmet la valeur à part : elle ne peut plus être interprétée comme du SQL. C'est la protection à utiliser pour du texte libre, qu'aucune règle ne peut rendre inoffensif (`O'Brien` est un nom légitime).
+
+- **Sans guillemets autour** : `WHERE nom = {{ get.nom[0] | param }}`, pas `'{{ … | param }}'`.
+- Fonctionne avec toute valeur, pas seulement `get` : `{{ item.id | param }}`, `{{ sn.autre.code | param }}`.
+- Le type est conservé : les valeurs `get` sont des chaînes, écrire `{{ get.page[0] | int | param }}` pour lier un entier (`LIMIT`, comparaison numérique).
+- Recherche partielle : `LIKE {{ ('%' ~ get.q[0] ~ '%') | param }}`.
+- Une liste donne un marqueur par élément : `WHERE id IN ({{ get.ids | param }})`. Une liste vide est refusée.
+- Un marqueur ne remplace qu'une **valeur**. Pour un nom de colonne ou de table (`ORDER BY`), insérer la variable directement et la contraindre par une règle `enum`.
+- Hors de la requête d'une source `database`, `param` fait échouer la source.
 
 ### Boucles
 
@@ -274,6 +320,7 @@ Par exemple comme valeur d'un en-tête `Authorization` dans `parameters.url.head
 - [ ] `requires`, `sources`, `itemid` pointent vers des ID qui existent (ou créés dans le même commit).
 - [ ] Aucun fichier étranger dans les dossiers d'entité, `sync.json` intact, rien sous `secrets/`.
 - [ ] Aucune valeur sensible en clair.
+- [ ] Toute source qui lit `get.*` déclare ses `getRules`, et lie par `| param` les valeurs insérées dans une requête SQL.
 - [ ] JSON valide partout — un descripteur illisible fait ignorer l'entité en silence (avertissement seulement).
 - [ ] Après le push : `GET /api/connector/git/status` → `last_pulled` > 0, `conflicts` vide, `warnings` relus.
 

@@ -10,13 +10,19 @@ import executevue from './source/execute.vue'
 import textInput from './source/textInput.vue'
 import SourcePreviewModal from './common/SourcePreviewModal.vue';
 import GetVariablesConfig from './common/GetVariablesConfig.vue';
+import GetVariableRules from './common/GetVariableRules.vue';
 import HelpDrawer from './common/HelpDrawer.vue';
 import AdminPage from '@/components/admin/ui/AdminPage.vue';
 import AdminCard from '@/components/admin/ui/AdminCard.vue';
 import EditTitle from './common/EditTitle.vue';
 import EditSaveBar from './common/EditSaveBar.vue';
 import { TONES } from '@/components/admin/ui/tones.js';
-import { extractGetVariableNames, valuesForGetVariables } from '@/utils/getVariables.js';
+import {
+  extractGetVariableNames,
+  getRuleVariableNames,
+  normalizeGetRules,
+  valuesForGetVariables
+} from '@/utils/getVariables.js';
 import { cleanHeaders, normalizeUrlParameters } from '@/utils/urlSource.js';
 
 const typeSource = "source";
@@ -103,8 +109,15 @@ const showSourceEditor = computed(
 );
 const detectedGetVariables = computed(() => extractGetVariableNames({
   ...JsonSource.value,
-  getDefaults: undefined
+  getDefaults: undefined,
+  getRules: undefined
 }));
+// Variables proposées au contrôle : celles de la source, et celles qui ont
+// encore une règle sans y figurer.
+const ruleGetVariables = computed(() => getRuleVariableNames(
+  detectedGetVariables.value,
+  JsonSource.value.getRules
+));
 const sourceGetDefaults = computed(() => valuesForGetVariables(
   detectedGetVariables.value,
   JsonSource.value.getDefaults || {}
@@ -184,6 +197,25 @@ function updateSourceGetDefaults(value) {
     detectedGetVariables.value,
     value || {}
   );
+}
+
+// Les règles sont facultatives : sans règle, la clé n'est pas écrite du tout,
+// pour ne pas modifier les sources qui n'en ont pas.
+function updateSourceGetRules(value) {
+  const rules = normalizeGetRules(value);
+  if (Object.keys(rules).length) {
+    JsonSource.value.getRules = rules;
+  } else {
+    delete JsonSource.value.getRules;
+  }
+}
+
+function updateSourceGetStrict(value) {
+  if (value) {
+    JsonSource.value.getStrict = true;
+  } else {
+    delete JsonSource.value.getStrict;
+  }
 }
 
 const fetchSource = async (id) => {
@@ -341,10 +373,16 @@ onMounted(async () => {
         </AdminCard>
 
         <div class="adm-stack">
-          <AdminCard v-if="detectedGetVariables.length" :title="$t('getVariables.source_title')"
+          <AdminCard v-if="ruleGetVariables.length" :title="$t('getVariables.source_title')"
             :hint="$t('getVariables.source_help')">
-            <GetVariablesConfig bare :model-value="sourceGetDefaults" :variable-names="detectedGetVariables"
-              input-id-prefix="source-get-default" @update:model-value="updateSourceGetDefaults" />
+            <div class="adm-stack">
+              <GetVariablesConfig bare :model-value="sourceGetDefaults" :variable-names="detectedGetVariables"
+                input-id-prefix="source-get-default" @update:model-value="updateSourceGetDefaults" />
+              <GetVariableRules :model-value="JsonSource.getRules || {}" :strict="JsonSource.getStrict === true"
+                :variable-names="ruleGetVariables" :used-names="detectedGetVariables"
+                input-id-prefix="source-get-rule" @update:model-value="updateSourceGetRules"
+                @update:strict="updateSourceGetStrict" />
+            </div>
           </AdminCard>
 
           <AdminCard :title="$t('editsource.loop')">
