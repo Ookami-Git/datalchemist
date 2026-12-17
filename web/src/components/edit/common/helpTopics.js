@@ -216,6 +216,74 @@ export const helpTopics = [
     ],
   },
   {
+    key: 'echarts',
+    title: 'ECharts',
+    icon: 'bi bi-bar-chart-line',
+    kinds: ['html', 'js'],
+    contexts: ['item'],
+    descKey: 'edititem.echarts.description',
+    link: 'https://echarts.apache.org/en/option.html',
+    entries: [
+      {
+        titleKey: 'edititem.global.syntax',
+        lang: 'html',
+        code: `<div data-echarts>
+{
+  "xAxis": { "type": "category", "data": [...] },
+  "yAxis": { "type": "value" },
+  "series": [...]
+}
+</div>`,
+      },
+      {
+        descKey: 'edititem.echarts.dump',
+        lang: 'nunjucks',
+        code: '<div data-echarts>{{ var_option | dump }}</div>',
+      },
+      {
+        titleKey: 'edititem.global.examples',
+        lang: 'html',
+        code: `<div data-echarts>
+{
+  "_dc": { "aspectRatio": "16/9", "maxHeight": "480px" },
+  "tooltip": { "trigger": "axis" },
+  "legend": {},
+  "xAxis": { "type": "category", "data": ["Mon", "Tue", "Wed"] },
+  "yAxis": { "type": "value" },
+  "series": [
+    { "name": "OK", "type": "bar", "stack": "total", "data": [12, 18, 9] },
+    { "name": "KO", "type": "bar", "stack": "total", "data": [2, 1, 4] }
+  ]
+}
+</div>`,
+      },
+      { groupKey: 'edititem.echarts.sizing', groupDescKey: 'edititem.echarts.sizing_description', name: 'aspectRatio', descKey: 'edititem.echarts.sizing_aspect', lang: 'json', code: '{ "_dc": { "aspectRatio": "16/9", "maxHeight": "600px" } }' },
+      { name: 'height', descKey: 'edititem.echarts.sizing_fixed', lang: 'json', code: '{ "_dc": { "height": "320px" } }' },
+      { name: 'renderer', descKey: 'edititem.echarts.renderer', lang: 'json', code: '{ "_dc": { "renderer": "svg" } }' },
+      {
+        groupKey: 'edititem.echarts.events',
+        groupDescKey: 'edititem.echarts.events_description',
+        name: 'echarts:click, echarts:dblclick, echarts:legendselectchanged, echarts:datazoom',
+        kind: 'js',
+        lang: 'javascript',
+        code: `document.querySelector('#mychart').addEventListener('echarts:click', (event) => {
+  console.log(event.detail.params.name, event.detail.params.value);
+});`,
+      },
+      {
+        name: 'echarts:ready',
+        descKey: 'edititem.echarts.ready',
+        kind: 'js',
+        lang: 'javascript',
+        code: `document.querySelector('#mychart').addEventListener('echarts:ready', (event) => {
+  event.detail.chart.setOption({
+    tooltip: { valueFormatter: (value) => value + ' %' },
+  });
+});`,
+      },
+    ],
+  },
+  {
     key: 'bootstrap',
     title: 'Bootstrap',
     icon: 'bi bi-bootstrap',

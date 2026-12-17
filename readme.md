@@ -472,6 +472,57 @@ document.addEventListener('vueflow:nodeClick', (e) => {
 Available events: `vueflow:nodeClick`, `vueflow:nodeDoubleClick`,
 `vueflow:edgeClick`, `vueflow:connect`, `vueflow:paneClick`.
 
+### Charts (ECharts)
+
+Charts follow the same island contract: the template declares a container
+holding the ECharts [`option`](https://echarts.apache.org/en/option.html) object
+as JSON, and the item mounts the chart after rendering. The library is loaded on
+demand, the first time a view contains a chart.
+
+```html
+<div data-echarts>
+{
+  "_dc": { "aspectRatio": "16/9", "maxHeight": "480px" },
+  "tooltip": { "trigger": "axis" },
+  "xAxis": { "type": "category", "data": ["Mon", "Tue", "Wed"] },
+  "yAxis": { "type": "value" },
+  "series": [{ "type": "bar", "data": [12, 18, 9] }]
+}
+</div>
+```
+
+As for Vue Flow, `{{ myOption | dump }}` works without `| safe`. The object is
+handed to `setOption` untouched, apart from two things: the `_dc` key is removed,
+and `backgroundColor` defaults to `transparent` so the chart blends into its
+card. The chart follows the active light/dark theme, is resized with its
+container and is disposed when the item is re-rendered or left.
+
+Keys under `_dc`:
+
+| Key           | Default             | Purpose                                                      |
+| ------------- | ------------------- | ------------------------------------------------------------ |
+| `height`      | `"400px"`           | Fixed height in pixels (`"fill"` is not supported)           |
+| `aspectRatio` | –                   | `"16/9"`, `"16:9"` or a number: height derived from the width |
+| `minHeight`   | `120px` with a ratio | Lower bound                                                  |
+| `maxHeight`   | –                   | Upper bound                                                  |
+| `renderer`    | `"canvas"`          | `"canvas"` or `"svg"`                                        |
+
+Functions (formatter callbacks, …) cannot be written in JSON. String formatters
+(`"{b}: {c}"`) cover most cases; for the rest, the item's `javascript` field
+receives the instance through the `echarts:ready` event, dispatched on the
+container. The script runs before the chart is mounted, so the listener is
+always registered in time:
+
+```js
+document.querySelector('#mychart').addEventListener('echarts:ready', (e) => {
+  e.detail.chart.setOption({ tooltip: { valueFormatter: (v) => v + ' %' } });
+});
+```
+
+Interactions are bridged the same way, with the ECharts event parameters in
+`e.detail.params`: `echarts:click`, `echarts:dblclick`,
+`echarts:legendselectchanged`, `echarts:datazoom`.
+
 ## 🧾 Issues & Roadmap
 
 - [x] URL source with proxy + user/password (release 0.2.2)

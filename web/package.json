@@ -11,7 +11,7 @@
   "scripts": {
     "start": "vite",
     "dev": "vite",
-    "test": "node --test src/components/admin/ui/identity.test.js src/components/admin/ui/icons.test.js src/templates/catalog.test.js src/utils/getVariables.test.js src/utils/http.test.js src/utils/password.test.js src/utils/urlSource.test.js src/utils/viewLayout.test.js src/utils/templateConfig.test.js src/utils/progressiveData.test.js src/utils/vueFlowConfig.test.js src/utils/vueFlowSize.test.js",
+    "test": "node --test src/components/admin/ui/identity.test.js src/components/admin/ui/icons.test.js src/templates/catalog.test.js src/utils/getVariables.test.js src/utils/http.test.js src/utils/password.test.js src/utils/urlSource.test.js src/utils/viewLayout.test.js src/utils/templateConfig.test.js src/utils/progressiveData.test.js src/utils/vueFlowConfig.test.js src/utils/vueFlowSize.test.js src/utils/echartsConfig.test.js",
     "build": "vite build",
     "icons:gen": "node scripts/gen-fa-icons.mjs",
     "preview": "vite preview"
@@ -47,6 +47,7 @@
     "datatables.net-searchpanes-bs5": "^2.3.5",
     "datatables.net-select-bs5": "^3.1.3",
     "datatables.net-staterestore-bs5": "^1.4.3",
+    "echarts": "^6.1.0",
     "flag-icons": "^7.8.0",
     "gridstack": "^12.6.0",
     "he": "^1.2.0",

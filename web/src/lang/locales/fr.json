@@ -833,6 +833,18 @@
       "events": "Interactions",
       "events_description": "Le diagramme émet un événement à chaque interaction, que le code JavaScript de l'objet peut écouter."
     },
+    "echarts": {
+      "description": "ECharts permet de créer des graphiques chiffrés : courbes, barres, camemberts, jauges, cartes de chaleur, etc. Doit être contenu dans une balise 'div' avec l'attribut 'data-echarts', qui contient l'objet « option » d'ECharts au format JSON. Référez-vous à la documentation pour la liste des options.",
+      "dump": "La configuration peut aussi être construite depuis les données de vos sources. Le filtre 'safe' n'est pas nécessaire.",
+      "sizing": "Dimensionnement",
+      "sizing_description": "Les réglages propres à Datalchemist se placent sous la clé « _dc », qui n'est pas transmise à ECharts. Sans réglage, le graphique fait 400 pixels de haut.",
+      "sizing_aspect": "Hauteur calculée depuis la largeur, en conservant les proportions indiquées. Recommandé : s'adapte à toutes les tailles d'écran. « minHeight » et « maxHeight » bornent le résultat.",
+      "sizing_fixed": "Hauteur fixe, en pixels.",
+      "renderer": "Moteur de rendu : « canvas » (par défaut) ou « svg ».",
+      "events": "Interactions",
+      "events_description": "Le graphique émet un événement à chaque interaction sur sa balise 'div', que le code JavaScript de l'objet peut écouter. « event.detail.params » contient les informations d'ECharts sur l'élément concerné.",
+      "ready": "Émis une fois le graphique affiché. « event.detail.chart » donne l'instance ECharts, pour ce que le JSON ne permet pas d'écrire : fonctions de formatage, mise à jour des données, etc."
+    },
     "nunjucks": {
       "description": "Nunjucks permet de définir des templates. Utilisez les données de vos sources pour construire votre structure sur ces données (boucles, conditions, ...). Référez-vous à la documentation pour plus d'informations.",
       "customfilter": "Filtres additionnels",

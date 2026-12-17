@@ -833,6 +833,18 @@
       "events": "Interactions",
       "events_description": "The diagram emits an event on every interaction, which the JavaScript code of the object can listen to."
     },
+    "echarts": {
+      "description": "ECharts allows you to create data charts: lines, bars, pies, gauges, heatmaps, and so on. Must be contained in a 'div' tag with the 'data-echarts' attribute, holding the ECharts 'option' object in JSON. Refer to the documentation for the list of options.",
+      "dump": "The configuration can also be built from your source data. The 'safe' filter is not needed.",
+      "sizing": "Sizing",
+      "sizing_description": "Settings specific to Datalchemist go under the '_dc' key, which is not passed to ECharts. Without any setting, the chart is 400 pixels high.",
+      "sizing_aspect": "Height computed from the width, keeping the given proportions. Recommended: it adapts to every screen size. 'minHeight' and 'maxHeight' bound the result.",
+      "sizing_fixed": "Fixed height, in pixels.",
+      "renderer": "Rendering engine: 'canvas' (default) or 'svg'.",
+      "events": "Interactions",
+      "events_description": "The chart emits an event on its 'div' tag on every interaction, which the JavaScript code of the object can listen to. 'event.detail.params' holds the ECharts information about the element involved.",
+      "ready": "Emitted once the chart is displayed. 'event.detail.chart' gives the ECharts instance, for what JSON cannot express: formatting functions, data updates, and so on."
+    },
     "nunjucks": {
       "description": "Nunjucks allows you to define templates. Use the data from your sources to build your structure on these data (loops, conditions, ...). Refer to the documentation for more information.",
       "customfilter": "Additional filters",
