@@ -118,6 +118,8 @@ func registerTools(server *mcp.Server, c *client) {
 		Description: "Supprime un objet. Administrateurs, jeton en écriture."}, c.deleteTool("/api/item/"))
 	mcp.AddTool(server, &mcp.Tool{Name: "delete_view", Annotations: remove,
 		Description: "Supprime une vue. Administrateurs, jeton en écriture."}, c.deleteTool("/api/view/"))
+
+	registerAdminTools(server, c)
 }
 
 // ---- Lecture

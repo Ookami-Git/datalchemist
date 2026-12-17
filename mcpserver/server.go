@@ -35,9 +35,11 @@ import (
 const maxResultBytes = 200_000
 
 const instructions = `Datalchemist assemble des données (sources), les met en forme (objets : template Nunjucks + JavaScript) et les affiche dans des vues (grille GridStack).
-Les outils agissent avec les droits de l'utilisateur propriétaire du jeton : la lecture du contenu (list_*, get_source, get_item) et toute écriture sont réservées aux administrateurs ; un jeton en lecture seule refuse toute écriture.
+Les outils agissent avec les droits de l'utilisateur propriétaire du jeton : la lecture du contenu (list_*, get_source, get_item), toute écriture et toute l'administration sont réservées aux administrateurs ; un jeton en lecture seule refuse toute écriture.
+Tout ce que l'API REST permet à un jeton est disponible : des outils dédiés pour le contenu, les paramètres (dont le menu), les utilisateurs, groupes, ACL, secrets, connecteurs et archives, et api_request pour toute autre route /api. Seules la gestion des jetons API et le changement de son propre mot de passe restent réservés à une session de l'interface.
 Avant de modifier une entité, lisez-la (get_*) ; après avoir écrit une source, vérifiez-la avec get_source_data et debug=true.
-Ne mettez jamais de secret en clair dans une source : référencez un secret créé par l'utilisateur dans l'interface avec {{ secret.nom | secret }}.
+Les outils d'administration (utilisateurs, groupes, ACL, secrets, connecteurs, suppressions) ont un effet immédiat sur l'instance : ne les utilisez que sur demande explicite de l'utilisateur.
+Ne mettez jamais de secret en clair dans une source : référencez un secret par son nom avec {{ secret.nom | secret }}. N'enregistrez un secret (save_secret) qu'avec une valeur fournie par l'utilisateur, sans jamais l'inventer ni la répéter.
 Avant de créer ou modifier du contenu, lisez le guide complet avec l'outil get_guide (aussi disponible en ressource ` + guideURI + `).`
 
 // guideURI identifie la ressource MCP qui sert le guide d'écriture du contenu.
@@ -132,6 +134,9 @@ func (e *apiError) Error() string {
 		if strings.Contains(e.body, "token_read_only") {
 			return "forbidden: this api token is read-only"
 		}
+		if strings.Contains(e.body, "session_required") {
+			return "forbidden: this action is reserved to a session of the web interface, an api token cannot do it"
+		}
 		return "forbidden: this user is not allowed to do this (administrator rights or view ACL required)"
 	}
 	return fmt.Sprintf("api error %d: %s", e.status, strings.TrimSpace(e.body))
@@ -139,18 +144,30 @@ func (e *apiError) Error() string {
 
 func (c *client) do(ctx context.Context, req *mcp.CallToolRequest, method, path string, query url.Values, body any) ([]byte, error) {
 	var reader io.Reader
+	contentType := ""
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
 			return nil, err
 		}
 		reader = bytes.NewReader(encoded)
+		contentType = "application/json"
 	}
+	recorder, err := c.send(ctx, req, method, path, query, contentType, reader)
+	if err != nil {
+		return nil, err
+	}
+	return recorder.Body.Bytes(), nil
+}
+
+// send rejoue une requête sur le routeur de l'application et renvoie la
+// réponse entière : do suffit quand seul le corps JSON compte.
+func (c *client) send(ctx context.Context, req *mcp.CallToolRequest, method, path string, query url.Values, contentType string, body io.Reader) (*httptest.ResponseRecorder, error) {
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, method, path, reader)
+	httpReq, err := http.NewRequestWithContext(ctx, method, path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -159,8 +176,8 @@ func (c *client) do(ctx context.Context, req *mcp.CallToolRequest, method, path 
 	if req != nil && req.Extra != nil && req.Extra.Header != nil {
 		httpReq.Header.Set("Authorization", req.Extra.Header.Get("Authorization"))
 	}
-	if body != nil {
-		httpReq.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		httpReq.Header.Set("Content-Type", contentType)
 	}
 
 	recorder := httptest.NewRecorder()
@@ -168,7 +185,7 @@ func (c *client) do(ctx context.Context, req *mcp.CallToolRequest, method, path 
 	if recorder.Code >= http.StatusBadRequest {
 		return nil, &apiError{status: recorder.Code, body: recorder.Body.String()}
 	}
-	return recorder.Body.Bytes(), nil
+	return recorder, nil
 }
 
 // getJSON décode une réponse de l'API dans out.

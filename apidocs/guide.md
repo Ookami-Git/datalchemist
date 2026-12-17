@@ -24,6 +24,30 @@ Datalchemist assemble des **sources** de données, les met en forme dans des **o
 | Lier | `POST /api/source/require`, `POST /api/item/require` | champs `requires` / `sources` des `save_*` |
 | Supprimer | `DELETE /api/source/:id`, `/api/item/:id`, `/api/view/:id` | `delete_source`, `delete_item`, `delete_view` |
 
+### Administration
+
+Le MCP couvre aussi tout ce que l'API permet à un jeton en dehors du contenu. Ces outils agissent tout de suite sur l'instance : ne s'en servir que sur demande explicite de l'utilisateur.
+
+| Intention | API REST | Outil MCP |
+| --- | --- | --- |
+| Paramètres (menu, nom, vue par défaut, couleurs, `ldap_*`) | `GET /api/parameters/admin`, `PUT /api/parameter/:nom` | `get_parameters`, `save_parameter` |
+| Utilisateurs | `GET /api/users`, `POST /api/user`, `PUT` / `DELETE /api/user/:id` | `list_users`, `save_user`, `delete_user` |
+| Groupes | `GET /api/groups`, `POST /api/group`, `PUT` / `DELETE /api/group/:id` | `list_groups`, `save_group`, `delete_group` |
+| Appartenances | `GET /api/roles/users`, `POST /api/roles`, `DELETE /api/roles/user/:uid/group/:gid` | `list_memberships`, `set_membership` |
+| ACL des vues | `GET` / `POST /api/acl`, `DELETE /api/acl/view/:vid/group/:gid` | `list_acl`, `set_view_access` |
+| Liens vers les groupes GitLab | `GET /api/group/links`, `POST /api/group/:id/links`, `DELETE /api/group/:id/links/:lid` | `list_group_links`, `add_group_link`, `delete_group_link` |
+| Secrets | `GET /api/secrets`, `POST /api/secret`, `PUT` / `DELETE /api/secret/:id` | `list_secrets`, `save_secret`, `delete_secret` |
+| Connecteur Git | `/api/connector/git` (`status`, `test`, `enable`, `disable`, `sync`, `conflict/:kind/:id`) | `git_connector`, `git_conflict` |
+| Connecteur GitLab | `/api/connector/gitlab` (`test`, `enable`, `disable`) | `gitlab_connector` |
+| Export et import d'archives | `POST /api/export`, `/api/import/preview`, `/api/import/apply` | `export_bundle`, `import_bundle` |
+| Toute autre route | `/api/…` | `api_request` |
+
+- Le **menu** est le paramètre `menu`, une liste YAML : `{name, link, icon, newtab, external}`, `{divider: true}` ou `{name, icon, subitems: [...]}`. `link` vaut `/view/<id>` pour une vue, `icon` est une classe Bootstrap Icons. `save_parameter` **remplace** la valeur : lire d'abord, modifier, renvoyer le YAML complet.
+- Le groupe `1` est celui des **administrateurs**. Les ACL ne comptent que pour une vue `protected`.
+- `save_user` et `save_group` avec `id` ne changent que les champs fournis ; `set_membership` et `set_view_access` n'écrivent rien si l'état demandé est déjà en place.
+- `api_request` rejoue une route `/api/…` telle quelle (`method`, `path`, `query`, `body`), avec les règles de l'API décrites ci-dessous. Préférer un outil dédié quand il existe.
+- La gestion des jetons API et le changement de son propre mot de passe restent réservés à une session de l'interface (`403 session_required`).
+
 Les paramètres d'URL d'une vue (`?client=acme`) se passent en query string à l'API, et dans le champ `get` (`{"client": ["acme"]}`) aux outils MCP.
 
 ### Différences d'écriture à connaître
@@ -116,9 +140,9 @@ Pour chaque élément, la définition est rendue avec `item` = l'élément, puis
 
 ## Secrets : jamais en clair
 
-Ne jamais écrire une valeur sensible (mot de passe, jeton, clé d'API) dans une source, un template ou une vue. L'API ne permet pas de créer un secret utilisable à la place de l'utilisateur :
+Ne jamais écrire une valeur sensible (mot de passe, jeton, clé d'API) dans une source, un template ou une vue. Elle va dans un **secret**, chiffré par le serveur :
 
-1. Demander à l'utilisateur de créer le secret dans l'interface : **Paramètres → Secrets**, un nom et la valeur. L'onglet n'existe que si la clé d'instance est configurée.
+1. De préférence, demander à l'utilisateur de créer le secret dans l'interface : **Paramètres → Secrets**, un nom et la valeur. L'onglet n'existe que si la clé d'instance est configurée. S'il donne lui-même la valeur et demande de l'enregistrer, `save_secret` (`POST /api/secret` avec `{name, secret}`) le fait ; ne jamais inventer une valeur, ni la répéter dans une réponse.
 2. Le référencer **par son nom** dans la définition d'une source : `{{ secret.mon_token | secret }}`, par exemple dans un en-tête `Authorization` ou une chaîne de connexion.
 3. Sans le secret, la source échoue (valeur vide ou erreur de déchiffrement), ce que montre le diagnostic.
 
