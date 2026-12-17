@@ -163,7 +163,7 @@ sudo systemctl enable --now datalchemist
 
 Prerequisites:
 
-- Go 1.25+
+- Go 1.26+
 - Node.js 22+ with pnpm 11+ (releases are built with Node 24). pnpm is pinned by
   the `packageManager` field in `web/package.json`; run `corepack enable pnpm`
   once and the correct version is used automatically.

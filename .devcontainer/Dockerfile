@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/go:1.25
+FROM mcr.microsoft.com/devcontainers/go:1.26
 
 # Air (live reload Go)
 RUN go install github.com/air-verse/air@latest
