@@ -18,6 +18,7 @@ import (
 
 	"datalchemist/database"
 	"datalchemist/models"
+	"datalchemist/utils/proxyconf"
 	"datalchemist/utils/secrets"
 
 	"github.com/spf13/viper"
@@ -52,6 +53,10 @@ type Config struct {
 	// inconnu, s'il appartient à au moins un groupe lié. Désactivé, les comptes
 	// GitLab se déclarent à la main.
 	AutoCreate bool `json:"auto_create"`
+	// Proxy est le proxy sortant vers GitLab, sans identifiants. Vide, le
+	// connecteur suit HTTP_PROXY, HTTPS_PROXY et NO_PROXY.
+	Proxy         string `json:"proxy"`
+	ProxyUsername string `json:"proxy_username"`
 }
 
 // Niveaux d'accès GitLab acceptés par MinAccessLevel.
@@ -64,7 +69,15 @@ func (c Config) normalized() Config {
 	if !accessLevels[c.MinAccessLevel] {
 		c.MinAccessLevel = 0
 	}
+	c.Proxy = strings.TrimSpace(c.Proxy)
+	c.ProxyUsername = strings.TrimSpace(c.ProxyUsername)
 	return c
+}
+
+// validate refuse ce que normalized ne peut pas corriger.
+func (c Config) validate() error {
+	_, err := proxyconf.Parse(c.Proxy)
+	return err
 }
 
 // endpoint compose une adresse sur l'instance GitLab.
@@ -83,18 +96,23 @@ func (c Config) scopes() string {
 // Credentials est la partie sensible, chiffrée en base avec la clé de
 // l'instance et jamais renvoyée au client.
 type Credentials struct {
-	ClientSecret string `json:"client_secret"`
+	ClientSecret  string `json:"client_secret"`
+	ProxyPassword string `json:"proxy_password"`
 }
 
 // CredentialsPatch modifie les identifiants champ par champ : nil conserve la
 // valeur en place, une chaîne vide l'efface.
 type CredentialsPatch struct {
-	ClientSecret *string `json:"client_secret"`
+	ClientSecret  *string `json:"client_secret"`
+	ProxyPassword *string `json:"proxy_password"`
 }
 
 func (c Credentials) apply(patch CredentialsPatch) Credentials {
 	if patch.ClientSecret != nil {
 		c.ClientSecret = strings.TrimSpace(*patch.ClientSecret)
+	}
+	if patch.ProxyPassword != nil {
+		c.ProxyPassword = *patch.ProxyPassword
 	}
 	return c
 }
@@ -104,7 +122,8 @@ func (c Credentials) apply(patch CredentialsPatch) Credentials {
 type Settings struct {
 	Config          Config `json:"config"`
 	Enabled         bool   `json:"enabled"`
-	HasClientSecret bool   `json:"has_client_secret"`
+	HasClientSecret  bool   `json:"has_client_secret"`
+	HasProxyPassword bool   `json:"has_proxy_password"`
 }
 
 // Status est l'état courant du connecteur.
@@ -248,7 +267,8 @@ func (s *Service) Settings() Settings {
 	return Settings{
 		Config:          s.cfg,
 		Enabled:         s.enabled,
-		HasClientSecret: s.creds.ClientSecret != "",
+		HasClientSecret:  s.creds.ClientSecret != "",
+		HasProxyPassword: s.creds.ProxyPassword != "",
 	}
 }
 
@@ -282,6 +302,9 @@ func (s *Service) Save(cfg Config, patch CredentialsPatch) error {
 		return ErrUnavailable
 	}
 	cfg = cfg.normalized()
+	if err := cfg.validate(); err != nil {
+		return err
+	}
 
 	s.mu.Lock()
 	creds := s.creds.apply(patch)
@@ -350,13 +373,21 @@ func (s *Service) Disable() error {
 
 // Test vérifie que l'instance GitLab répond et parle bien OpenID Connect, sans
 // rien enregistrer. Les identifiants ne sont pas éprouvés : seul un aller-retour
-// avec un vrai utilisateur le ferait.
-func (s *Service) Test(ctx context.Context, cfg Config) (Probe, error) {
+// avec un vrai utilisateur le ferait. Le proxy, lui, l'est : la découverte
+// passe par lui, avec le mot de passe proposé ou, à défaut, celui en place.
+func (s *Service) Test(ctx context.Context, cfg Config, patch CredentialsPatch) (Probe, error) {
 	cfg = cfg.normalized()
 	if cfg.URL == "" {
 		return Probe{}, ErrNotConfigured
 	}
-	issuer, err := discover(ctx, cfg)
+	s.mu.Lock()
+	creds := s.creds.apply(patch)
+	s.mu.Unlock()
+	client, err := clientFor(cfg, creds)
+	if err != nil {
+		return Probe{}, err
+	}
+	issuer, err := discover(ctx, client, cfg)
 	if err != nil {
 		return Probe{Reachable: false, Error: err.Error()}, nil
 	}

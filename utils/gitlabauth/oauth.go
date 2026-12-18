@@ -16,11 +16,28 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"datalchemist/utils/proxyconf"
 )
 
-// httpClient borne chaque appel à GitLab : une instance qui cesse de répondre
-// ne doit pas retenir une requête de connexion indéfiniment.
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+// requestTimeout borne chaque appel à GitLab : une instance qui cesse de
+// répondre ne doit pas retenir une requête de connexion indéfiniment.
+const requestTimeout = 30 * time.Second
+
+// clientFor prépare le client HTTP d'une opération avec le proxy du connecteur.
+// Sans proxy configuré, le transport par défaut suit HTTP_PROXY, HTTPS_PROXY et
+// NO_PROXY.
+func clientFor(cfg Config, creds Credentials) (*http.Client, error) {
+	proxy, err := proxyconf.URL(cfg.Proxy, cfg.ProxyUsername, creds.ProxyPassword)
+	if err != nil {
+		return nil, err
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	if proxy != nil {
+		tr.Proxy = http.ProxyURL(proxy)
+	}
+	return &http.Client{Timeout: requestTimeout, Transport: tr}, nil
+}
 
 // maxBodyBytes borne la lecture d'une réponse : ni un jeton, ni une identité,
 // ni une page de groupes ne pèse cela.
@@ -78,12 +95,12 @@ func authorizeURL(cfg Config, redirect, state, verifier string) string {
 
 // discover lit le document de découverte OpenID Connect : il prouve que
 // l'adresse pointe bien une instance GitLab joignable.
-func discover(ctx context.Context, cfg Config) (string, error) {
+func discover(ctx context.Context, client *http.Client, cfg Config) (string, error) {
 	var payload struct {
 		Issuer                string `json:"issuer"`
 		AuthorizationEndpoint string `json:"authorization_endpoint"`
 	}
-	if err := get(ctx, cfg.endpoint("/.well-known/openid-configuration"), "", &payload); err != nil {
+	if err := get(ctx, client, cfg.endpoint("/.well-known/openid-configuration"), "", &payload); err != nil {
 		return "", err
 	}
 	if payload.AuthorizationEndpoint == "" {
@@ -95,7 +112,7 @@ func discover(ctx context.Context, cfg Config) (string, error) {
 // exchange échange le code d'autorisation contre un jeton d'accès. Ce jeton
 // porte les droits de l'utilisateur qui vient de s'authentifier, pas ceux de
 // l'application.
-func exchange(ctx context.Context, cfg Config, creds Credentials, code, verifier, redirect string) (string, error) {
+func exchange(ctx context.Context, client *http.Client, cfg Config, creds Credentials, code, verifier, redirect string) (string, error) {
 	form := url.Values{}
 	form.Set("client_id", cfg.ClientID)
 	form.Set("client_secret", creds.ClientSecret)
@@ -111,7 +128,7 @@ func exchange(ctx context.Context, cfg Config, creds Credentials, code, verifier
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Accept", "application/json")
 
-	response, err := httpClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("GitLab injoignable : %w", err)
 	}
@@ -146,7 +163,7 @@ func exchange(ctx context.Context, cfg Config, creds Credentials, code, verifier
 
 // userinfo lit l'identité et, à défaut d'API, les groupes tels que les claims
 // OIDC les rapportent. Les claims ne portent que des chemins de groupes.
-func userinfo(ctx context.Context, cfg Config, token string) (Identity, error) {
+func userinfo(ctx context.Context, client *http.Client, cfg Config, token string) (Identity, error) {
 	var payload struct {
 		Sub               string   `json:"sub"`
 		Nickname          string   `json:"nickname"`
@@ -158,7 +175,7 @@ func userinfo(ctx context.Context, cfg Config, token string) (Identity, error) {
 		Maintainer        []string `json:"https://gitlab.org/claims/groups/maintainer"`
 		Developer         []string `json:"https://gitlab.org/claims/groups/developer"`
 	}
-	if err := get(ctx, cfg.endpoint("/oauth/userinfo"), token, &payload); err != nil {
+	if err := get(ctx, client, cfg.endpoint("/oauth/userinfo"), token, &payload); err != nil {
 		return Identity{}, err
 	}
 
@@ -188,7 +205,7 @@ func userinfo(ctx context.Context, cfg Config, token string) (Identity, error) {
 // apiGroups lit les groupes par l'API, seule voie qui donne leur identifiant
 // numérique et permet le filtre exact par niveau d'accès. Exige le scope
 // read_api sur l'application OAuth.
-func apiGroups(ctx context.Context, cfg Config, token string) ([]string, []string, error) {
+func apiGroups(ctx context.Context, client *http.Client, cfg Config, token string) ([]string, []string, error) {
 	ids := []string{}
 	paths := []string{}
 	for page := 1; page <= maxGroupPages; page++ {
@@ -203,7 +220,7 @@ func apiGroups(ctx context.Context, cfg Config, token string) ([]string, []strin
 			ID       int    `json:"id"`
 			FullPath string `json:"full_path"`
 		}{}
-		if err := get(ctx, cfg.endpoint("/api/v4/groups")+"?"+values.Encode(), token, &batch); err != nil {
+		if err := get(ctx, client, cfg.endpoint("/api/v4/groups")+"?"+values.Encode(), token, &batch); err != nil {
 			return nil, nil, err
 		}
 		for _, group := range batch {
@@ -221,8 +238,8 @@ func apiGroups(ctx context.Context, cfg Config, token string) ([]string, []strin
 // En mode API, un refus n'est pas contourné en silence : rabattre sur les
 // claims retirerait les identifiants numériques, donc l'accès des mappings qui
 // s'appuient dessus, sans que personne ne comprenne pourquoi.
-func fetchIdentity(ctx context.Context, cfg Config, token string) (Identity, error) {
-	identity, err := userinfo(ctx, cfg, token)
+func fetchIdentity(ctx context.Context, client *http.Client, cfg Config, token string) (Identity, error) {
+	identity, err := userinfo(ctx, client, cfg, token)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -232,7 +249,7 @@ func fetchIdentity(ctx context.Context, cfg Config, token string) (Identity, err
 	if !cfg.UseAPI {
 		return identity, nil
 	}
-	ids, paths, err := apiGroups(ctx, cfg, token)
+	ids, paths, err := apiGroups(ctx, client, cfg, token)
 	if err != nil {
 		return Identity{}, fmt.Errorf("lecture des groupes GitLab impossible, le scope read_api est-il accordé à l'application ? (%w)", err)
 	}
@@ -243,7 +260,7 @@ func fetchIdentity(ctx context.Context, cfg Config, token string) (Identity, err
 }
 
 // get exécute un GET JSON, éventuellement porteur d'un jeton.
-func get(ctx context.Context, address string, token string, out interface{}) error {
+func get(ctx context.Context, client *http.Client, address string, token string, out interface{}) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return err
@@ -253,7 +270,7 @@ func get(ctx context.Context, address string, token string, out interface{}) err
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
 
-	response, err := httpClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("GitLab injoignable : %w", err)
 	}

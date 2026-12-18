@@ -71,10 +71,12 @@ const emptyForm = () => ({
     author_name: '',
     author_email: '',
     poll_interval: 60,
+    proxy: '',
+    proxy_username: '',
 });
 
-const emptyCredentials = () => ({ token: '', passphrase: '', webhook_secret: '' });
-const emptyClear = () => ({ token: false, passphrase: false, webhook_secret: false });
+const emptyCredentials = () => ({ token: '', passphrase: '', webhook_secret: '', proxy_password: '' });
+const emptyClear = () => ({ token: false, passphrase: false, webhook_secret: false, proxy_password: false });
 
 const settings = ref(null);
 const status = ref(null);
@@ -598,6 +600,30 @@ onBeforeUnmount(() => {
                         <AdminSecret id="GitToken" :label="$t('admin.connectors.git.form.token')"
                             v-model="credentials.token" v-model:clear="clear.token"
                             :is-set="Boolean(settings?.has_token)" :disabled="!available" />
+                    </div>
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.proxy.title') }}</p>
+                    <div class="adm-field">
+                        <div class="adm-with-tip">
+                            <label class="adm-label" for="GitProxy">{{ $t('admin.connectors.proxy.url') }}</label>
+                            <AdminTip :text="$t('admin.connectors.proxy.urlHelp')" />
+                        </div>
+                        <input id="GitProxy" type="url" class="adm-input" v-model="form.proxy" :disabled="!available"
+                            :placeholder="$t('admin.connectors.proxy.urlPlaceholder')" autocomplete="off">
+                    </div>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitProxyUsername">{{ $t('admin.connectors.proxy.username') }}</label>
+                                <AdminTip :text="$t('admin.connectors.proxy.usernameHelp')" />
+                            </div>
+                            <input id="GitProxyUsername" type="text" class="adm-input" v-model="form.proxy_username"
+                                :disabled="!available" autocomplete="off">
+                        </div>
+                        <AdminSecret id="GitProxyPassword" :label="$t('admin.connectors.proxy.password')"
+                            v-model="credentials.proxy_password" v-model:clear="clear.proxy_password"
+                            :is-set="Boolean(settings?.has_proxy_password)"
+                            :disabled="!available" />
                     </div>
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.git.form.groups.sync') }}</p>

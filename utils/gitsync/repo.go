@@ -19,6 +19,8 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	"github.com/go-git/go-git/v5/storage/memory"
+
+	"datalchemist/utils/proxyconf"
 )
 
 // Erreurs de dépôt destinées à l'utilisateur.
@@ -34,6 +36,7 @@ type repo struct {
 	url    string
 	branch string
 	auth   transport.AuthMethod
+	proxy  transport.ProxyOptions
 
 	git *git.Repository
 	fs  billy.Filesystem
@@ -55,14 +58,28 @@ func authFor(username, token string) transport.AuthMethod {
 	return &githttp.BasicAuth{Username: username, Password: token}
 }
 
+// proxyFor construit le proxy du connecteur. Sans adresse, go-git garde son
+// transport par défaut, qui suit HTTP_PROXY, HTTPS_PROXY et NO_PROXY.
+func proxyFor(cfg Config, creds Credentials) (transport.ProxyOptions, error) {
+	proxy, err := proxyconf.Parse(cfg.Proxy)
+	if err != nil || proxy == nil {
+		return transport.ProxyOptions{}, err
+	}
+	options := transport.ProxyOptions{URL: proxy.String(), Username: cfg.ProxyUsername}
+	if cfg.ProxyUsername != "" {
+		options.Password = creds.ProxyPassword
+	}
+	return options, nil
+}
+
 func branchRef(branch string) plumbing.ReferenceName {
 	return plumbing.NewBranchReferenceName(branch)
 }
 
 // openRepo clone la branche demandée. Un dépôt distant vide est accepté : il
 // est initialisé localement et recevra la branche au premier push.
-func openRepo(ctx context.Context, url, branch string, auth transport.AuthMethod) (*repo, error) {
-	r := &repo{url: url, branch: branch, auth: auth, fs: memfs.New()}
+func openRepo(ctx context.Context, url, branch string, auth transport.AuthMethod, proxy transport.ProxyOptions) (*repo, error) {
+	r := &repo{url: url, branch: branch, auth: auth, proxy: proxy, fs: memfs.New()}
 	storage := memory.NewStorage()
 
 	cloned, err := git.CloneContext(ctx, storage, r.fs, &git.CloneOptions{
@@ -71,6 +88,7 @@ func openRepo(ctx context.Context, url, branch string, auth transport.AuthMethod
 		ReferenceName: branchRef(branch),
 		SingleBranch:  true,
 		Tags:          git.NoTags,
+		ProxyOptions:  proxy,
 	})
 	switch {
 	case err == nil:
@@ -109,11 +127,12 @@ func (r *repo) initEmpty() (*repo, error) {
 // la base à chaque cycle.
 func (r *repo) refresh(ctx context.Context) error {
 	err := r.git.FetchContext(ctx, &git.FetchOptions{
-		RemoteName: git.DefaultRemoteName,
-		Auth:       r.auth,
-		RefSpecs:   []config.RefSpec{config.RefSpec("+refs/heads/" + r.branch + ":refs/remotes/origin/" + r.branch)},
-		Tags:       git.NoTags,
-		Force:      true,
+		RemoteName:   git.DefaultRemoteName,
+		Auth:         r.auth,
+		RefSpecs:     []config.RefSpec{config.RefSpec("+refs/heads/" + r.branch + ":refs/remotes/origin/" + r.branch)},
+		Tags:         git.NoTags,
+		Force:        true,
+		ProxyOptions: r.proxy,
 	})
 	switch {
 	case err == nil:
@@ -231,9 +250,10 @@ func (r *repo) commitAndPush(ctx context.Context, authorName, authorEmail, messa
 	}
 
 	err = r.git.PushContext(ctx, &git.PushOptions{
-		RemoteName: git.DefaultRemoteName,
-		Auth:       r.auth,
-		RefSpecs:   []config.RefSpec{config.RefSpec("refs/heads/" + r.branch + ":refs/heads/" + r.branch)},
+		RemoteName:   git.DefaultRemoteName,
+		Auth:         r.auth,
+		RefSpecs:     []config.RefSpec{config.RefSpec("refs/heads/" + r.branch + ":refs/heads/" + r.branch)},
+		ProxyOptions: r.proxy,
 	})
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
@@ -256,9 +276,9 @@ type Probe struct {
 }
 
 // probe interroge le dépôt distant sans le cloner.
-func probe(ctx context.Context, url, branch string, auth transport.AuthMethod) (Probe, error) {
+func probe(ctx context.Context, url, branch string, auth transport.AuthMethod, proxy transport.ProxyOptions) (Probe, error) {
 	remote := git.NewRemote(memory.NewStorage(), &config.RemoteConfig{Name: git.DefaultRemoteName, URLs: []string{url}})
-	refs, err := remote.ListContext(ctx, &git.ListOptions{Auth: auth})
+	refs, err := remote.ListContext(ctx, &git.ListOptions{Auth: auth, ProxyOptions: proxy})
 	if errors.Is(err, transport.ErrEmptyRemoteRepository) {
 		return Probe{Reachable: true, Empty: true, Branches: []string{}}, nil
 	}

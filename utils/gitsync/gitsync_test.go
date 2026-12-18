@@ -91,7 +91,7 @@ func mustCycle(t *testing.T, r *repo, cfg Config, creds Credentials, opts cycleO
 
 func open(t *testing.T, cfg Config) *repo {
 	t.Helper()
-	r, err := openRepo(context.Background(), cfg.URL, cfg.Branch, nil)
+	r, err := openRepo(context.Background(), cfg.URL, cfg.Branch, nil, noProxy)
 	if err != nil {
 		t.Fatalf("open repository: %v", err)
 	}
@@ -582,15 +582,15 @@ func TestMissingBranchIsReported(t *testing.T) {
 
 	other := cfg
 	other.Branch = "develop"
-	if _, err := openRepo(context.Background(), other.URL, other.Branch, nil); err == nil || !strings.Contains(err.Error(), ErrBranchNotFound.Error()) {
+	if _, err := openRepo(context.Background(), other.URL, other.Branch, nil, noProxy); err == nil || !strings.Contains(err.Error(), ErrBranchNotFound.Error()) {
 		t.Fatalf("expected branch error, got %v", err)
 	}
 
-	result, err := probe(context.Background(), cfg.URL, "develop", nil)
+	result, err := probe(context.Background(), cfg.URL, "develop", nil, noProxy)
 	if err != nil || !result.Reachable || result.BranchFound || !reflect.DeepEqual(result.Branches, []string{"main"}) {
 		t.Fatalf("probe = %+v, %v", result, err)
 	}
-	if result, err := probe(context.Background(), newRemote(t), "main", nil); err != nil || !result.Empty {
+	if result, err := probe(context.Background(), newRemote(t), "main", nil, noProxy); err != nil || !result.Empty {
 		t.Fatalf("probe empty = %+v, %v", result, err)
 	}
 }

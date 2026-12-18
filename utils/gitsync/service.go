@@ -18,6 +18,7 @@ import (
 
 	"datalchemist/database"
 	"datalchemist/models"
+	"datalchemist/utils/proxyconf"
 	"datalchemist/utils/secrets"
 
 	"github.com/spf13/viper"
@@ -35,6 +36,10 @@ type Config struct {
 	AuthorName   string `json:"author_name"`
 	AuthorEmail  string `json:"author_email"`
 	PollInterval int    `json:"poll_interval"`
+	// Proxy est le proxy sortant vers le dépôt, sans identifiants. Vide, le
+	// connecteur suit HTTP_PROXY, HTTPS_PROXY et NO_PROXY.
+	Proxy         string `json:"proxy"`
+	ProxyUsername string `json:"proxy_username"`
 }
 
 const (
@@ -63,7 +68,15 @@ func (c Config) normalized() Config {
 	c.Username = strings.TrimSpace(c.Username)
 	c.AuthorName = strings.TrimSpace(c.AuthorName)
 	c.AuthorEmail = strings.TrimSpace(c.AuthorEmail)
+	c.Proxy = strings.TrimSpace(c.Proxy)
+	c.ProxyUsername = strings.TrimSpace(c.ProxyUsername)
 	return c
+}
+
+// validate refuse ce que normalized ne peut pas corriger.
+func (c Config) validate() error {
+	_, err := proxyconf.Parse(c.Proxy)
+	return err
 }
 
 // root est le dossier synchronisé dans le dépôt, vide pour la racine.
@@ -75,6 +88,7 @@ type Credentials struct {
 	Token         string `json:"token"`
 	Passphrase    string `json:"passphrase"`
 	WebhookSecret string `json:"webhook_secret"`
+	ProxyPassword string `json:"proxy_password"`
 }
 
 // CredentialsPatch modifie les identifiants champ par champ : nil conserve la
@@ -83,6 +97,7 @@ type CredentialsPatch struct {
 	Token         *string `json:"token"`
 	Passphrase    *string `json:"passphrase"`
 	WebhookSecret *string `json:"webhook_secret"`
+	ProxyPassword *string `json:"proxy_password"`
 }
 
 func (c Credentials) apply(patch CredentialsPatch) Credentials {
@@ -95,6 +110,9 @@ func (c Credentials) apply(patch CredentialsPatch) Credentials {
 	if patch.WebhookSecret != nil {
 		c.WebhookSecret = strings.TrimSpace(*patch.WebhookSecret)
 	}
+	if patch.ProxyPassword != nil {
+		c.ProxyPassword = *patch.ProxyPassword
+	}
 	return c
 }
 
@@ -106,6 +124,7 @@ type Settings struct {
 	HasToken         bool   `json:"has_token"`
 	HasPassphrase    bool   `json:"has_passphrase"`
 	HasWebhookSecret bool   `json:"has_webhook_secret"`
+	HasProxyPassword bool   `json:"has_proxy_password"`
 }
 
 // Status est l'état courant de la synchronisation.
@@ -414,8 +433,12 @@ func (s *Service) cycleWith(ctx context.Context, current *repo, cfg Config, cred
 	if cfg.URL == "" {
 		return nil, ErrNotConfigured
 	}
+	proxy, err := proxyFor(cfg, creds)
+	if err != nil {
+		return nil, err
+	}
 	if current == nil || current.url != cfg.URL || current.branch != cfg.Branch {
-		opened, err := openRepo(ctx, cfg.URL, cfg.Branch, authFor(cfg.Username, creds.Token))
+		opened, err := openRepo(ctx, cfg.URL, cfg.Branch, authFor(cfg.Username, creds.Token), proxy)
 		if err != nil {
 			return nil, err
 		}
@@ -425,6 +448,7 @@ func (s *Service) cycleWith(ctx context.Context, current *repo, cfg Config, cred
 		s.mu.Unlock()
 	} else {
 		current.auth = authFor(cfg.Username, creds.Token)
+		current.proxy = proxy
 	}
 	return runCycle(ctx, current, cfg, creds, opts)
 }
@@ -469,6 +493,7 @@ func (s *Service) Settings() Settings {
 		HasToken:         s.creds.Token != "",
 		HasPassphrase:    s.creds.Passphrase != "",
 		HasWebhookSecret: s.creds.WebhookSecret != "",
+		HasProxyPassword: s.creds.ProxyPassword != "",
 	}
 }
 
@@ -496,6 +521,9 @@ func (s *Service) Save(cfg Config, patch CredentialsPatch) error {
 		return ErrUnavailable
 	}
 	cfg = cfg.normalized()
+	if err := cfg.validate(); err != nil {
+		return err
+	}
 
 	s.mu.Lock()
 	creds := s.creds.apply(patch)
@@ -530,7 +558,11 @@ func (s *Service) Test(ctx context.Context, cfg Config, patch CredentialsPatch) 
 	s.mu.Lock()
 	creds := s.creds.apply(patch)
 	s.mu.Unlock()
-	return probe(ctx, cfg.URL, cfg.Branch, authFor(cfg.Username, creds.Token))
+	proxy, err := proxyFor(cfg, creds)
+	if err != nil {
+		return Probe{}, err
+	}
+	return probe(ctx, cfg.URL, cfg.Branch, authFor(cfg.Username, creds.Token), proxy)
 }
 
 // Enable active la synchronisation. Le premier cycle s'exécute tout de suite,

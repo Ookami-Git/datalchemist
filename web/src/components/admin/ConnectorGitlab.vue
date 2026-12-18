@@ -24,6 +24,8 @@ const emptyForm = () => ({
     use_api: false,
     min_access_level: 0,
     auto_create: true,
+    proxy: '',
+    proxy_username: '',
 });
 
 const settings = ref(null);
@@ -32,6 +34,8 @@ const form = ref(emptyForm());
 const original = ref(null);
 const clientSecret = ref('');
 const clearSecret = ref(false);
+const proxyPassword = ref('');
+const clearProxyPassword = ref(false);
 
 const loading = ref(true);
 const saving = ref(false);
@@ -56,7 +60,9 @@ const callbackUrl = computed(() =>
     form.value.redirect_url || `${window.location.origin}${window.location.pathname}api/auth/gitlab/callback`
 );
 
-const secretDirty = computed(() => clientSecret.value !== '' || clearSecret.value);
+const secretDirty = computed(() =>
+    clientSecret.value !== '' || clearSecret.value || proxyPassword.value !== '' || clearProxyPassword.value
+);
 
 const formDirty = computed(() => {
     if (!original.value) {
@@ -96,6 +102,8 @@ function applySettings(data) {
     original.value = clone(form.value);
     clientSecret.value = '';
     clearSecret.value = false;
+    proxyPassword.value = '';
+    clearProxyPassword.value = false;
 }
 
 function requestBody() {
@@ -104,6 +112,11 @@ function requestBody() {
         credentials.client_secret = clientSecret.value;
     } else if (clearSecret.value) {
         credentials.client_secret = '';
+    }
+    if (proxyPassword.value !== '') {
+        credentials.proxy_password = proxyPassword.value;
+    } else if (clearProxyPassword.value) {
+        credentials.proxy_password = '';
     }
     return {
         config: { ...form.value, min_access_level: Number(form.value.min_access_level) || 0 },
@@ -268,6 +281,29 @@ onBeforeUnmount(() => {
                         <AdminSecret id="GitlabClientSecret" :label="$t('admin.connectors.gitlab.form.clientSecret')"
                             v-model="clientSecret" v-model:clear="clearSecret"
                             :is-set="Boolean(settings?.has_client_secret)" />
+                    </div>
+
+                    <p class="adm-subtitle">{{ $t('admin.connectors.proxy.title') }}</p>
+                    <div class="adm-field">
+                        <div class="adm-with-tip">
+                            <label class="adm-label" for="GitlabProxy">{{ $t('admin.connectors.proxy.url') }}</label>
+                            <AdminTip :text="$t('admin.connectors.proxy.urlHelp')" />
+                        </div>
+                        <input id="GitlabProxy" type="url" class="adm-input" v-model="form.proxy"
+                            :placeholder="$t('admin.connectors.proxy.urlPlaceholder')" autocomplete="off">
+                    </div>
+                    <div class="adm-form-row">
+                        <div class="adm-field">
+                            <div class="adm-with-tip">
+                                <label class="adm-label" for="GitlabProxyUsername">{{ $t('admin.connectors.proxy.username') }}</label>
+                                <AdminTip :text="$t('admin.connectors.proxy.usernameHelp')" />
+                            </div>
+                            <input id="GitlabProxyUsername" type="text" class="adm-input" v-model="form.proxy_username"
+                                autocomplete="off">
+                        </div>
+                        <AdminSecret id="GitlabProxyPassword" :label="$t('admin.connectors.proxy.password')"
+                            v-model="proxyPassword" v-model:clear="clearProxyPassword"
+                            :is-set="Boolean(settings?.has_proxy_password)" />
                     </div>
 
                     <p class="adm-subtitle">{{ $t('admin.connectors.gitlab.form.groups.callback') }}</p>

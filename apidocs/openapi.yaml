@@ -1688,6 +1688,8 @@ components:
                   author_name: { type: string }
                   author_email: { type: string }
                   poll_interval: { type: integer, description: Secondes (10 minimum) }
+                  proxy: { type: string, description: "Proxy sortant http, https ou socks5, sans identifiants. Vide : variables HTTP(S)_PROXY du serveur.", examples: ["http://proxy.example.org:3128"] }
+                  proxy_username: { type: string, description: Facultatif }
               credentials:
                 type: object
                 description: "Champ absent = inchangé, chaîne vide = effacé."
@@ -1695,6 +1697,7 @@ components:
                   token: { type: string, format: password }
                   passphrase: { type: string, format: password }
                   webhook_secret: { type: string, format: password }
+                  proxy_password: { type: string, format: password, description: "Pris en compte seulement avec proxy_username." }
     GitlabConnector:
       required: true
       content:
@@ -1711,11 +1714,14 @@ components:
                   use_api: { type: boolean }
                   auto_create: { type: boolean, description: "Crée le compte à la première connexion d'un membre d'un groupe lié. Absent d'une configuration antérieure : vrai." }
                   min_access_level: { type: integer, enum: [0, 5, 10, 15, 20, 25, 30, 40, 50] }
+                  proxy: { type: string, description: "Proxy sortant http, https ou socks5, sans identifiants. Vide : variables HTTP(S)_PROXY du serveur.", examples: ["http://proxy.example.org:3128"] }
+                  proxy_username: { type: string, description: Facultatif }
               credentials:
                 type: object
                 description: "Champ absent = inchangé, chaîne vide = effacé."
                 properties:
                   client_secret: { type: string, format: password }
+                  proxy_password: { type: string, format: password, description: "Pris en compte seulement avec proxy_username." }
 
   responses:
     StatusOK:
