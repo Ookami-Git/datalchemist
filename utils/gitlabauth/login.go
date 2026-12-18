@@ -77,13 +77,19 @@ func (s *Service) Authenticate(ctx context.Context, code, verifier, derivedRedir
 		return models.Users{}, ErrNoClientSecret
 	}
 
-	token, err := exchange(ctx, cfg, creds, code, verifier, s.RedirectURL(derivedRedirect))
+	client, err := clientFor(cfg, creds)
 	if err != nil {
 		s.setError(err)
 		return models.Users{}, err
 	}
 
-	identity, err := fetchIdentity(ctx, cfg, token)
+	token, err := exchange(ctx, client, cfg, creds, code, verifier, s.RedirectURL(derivedRedirect))
+	if err != nil {
+		s.setError(err)
+		return models.Users{}, err
+	}
+
+	identity, err := fetchIdentity(ctx, client, cfg, token)
 	if err != nil {
 		s.setError(err)
 		return models.Users{}, err

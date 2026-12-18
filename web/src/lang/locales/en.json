@@ -461,6 +461,15 @@
           "anonymous": "anonymous search",
           "reachable": "Directory reachable"
         }
+      },
+      "proxy": {
+        "title": "Outbound proxy",
+        "url": "Proxy address",
+        "urlPlaceholder": "http://proxy.example.org:3128",
+        "urlHelp": "http, https or socks5, without credentials in the address. Empty, the server follows the HTTP_PROXY, HTTPS_PROXY and NO_PROXY variables.",
+        "username": "Proxy username",
+        "usernameHelp": "Optional, only when the proxy requires authentication.",
+        "password": "Proxy password"
       }
     },
     "nav": {

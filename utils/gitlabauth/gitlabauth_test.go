@@ -562,7 +562,7 @@ func TestTestProbesOpenIdDiscovery(t *testing.T) {
 	stub := newGitlabStub(t)
 	service := NewService()
 
-	probe, err := service.Test(context.Background(), Config{URL: stub.server.URL})
+	probe, err := service.Test(context.Background(), Config{URL: stub.server.URL}, CredentialsPatch{})
 	if err != nil {
 		t.Fatalf("test: %v", err)
 	}
@@ -570,7 +570,7 @@ func TestTestProbesOpenIdDiscovery(t *testing.T) {
 		t.Fatalf("sonde inattendue : %+v", probe)
 	}
 
-	probe, err = service.Test(context.Background(), Config{URL: stub.server.URL + "/absent"})
+	probe, err = service.Test(context.Background(), Config{URL: stub.server.URL + "/absent"}, CredentialsPatch{})
 	if err != nil {
 		t.Fatalf("test: %v", err)
 	}

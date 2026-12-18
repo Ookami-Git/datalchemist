@@ -461,6 +461,15 @@
           "anonymous": "recherche anonyme",
           "reachable": "Annuaire joignable"
         }
+      },
+      "proxy": {
+        "title": "Proxy sortant",
+        "url": "Adresse du proxy",
+        "urlPlaceholder": "http://proxy.example.org:3128",
+        "urlHelp": "http, https ou socks5, sans identifiants dans l'adresse. Vide, le serveur suit les variables HTTP_PROXY, HTTPS_PROXY et NO_PROXY.",
+        "username": "Utilisateur du proxy",
+        "usernameHelp": "Facultatif, seulement si le proxy demande une authentification.",
+        "password": "Mot de passe du proxy"
       }
     },
     "nav": {
